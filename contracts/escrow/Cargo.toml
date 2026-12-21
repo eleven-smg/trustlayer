@@ -1,0 +1,16 @@
+[package]
+name = "trustlayer-escrow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = "29.0.1"
+trustlayer-policy = { path = "../policy" }
+
+[dev-dependencies]
+soroban-sdk = { version = "29.0.1", features = ["testutils"] }

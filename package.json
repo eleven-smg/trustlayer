@@ -1,0 +1,41 @@
+{
+  "name": "trustlayer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TrustLayer — verified delivery, escrowed USDC, spend guardrails and receipts for AI-agent commerce on Stellar",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "backend",
+    "frontend",
+    "agents"
+  ],
+  "scripts": {
+    "build:contracts": "node scripts/contracts.mjs build",
+    "test:contracts": "node scripts/contracts.mjs test",
+    "deploy": "tsx scripts/deploy.ts",
+    "seed": "tsx scripts/seed.ts",
+    "smoke": "tsx scripts/smoke-e2e.ts",
+    "dev:api": "npm run dev --workspace backend",
+    "dev:web": "npm run dev --workspace frontend",
+    "build:api": "npm run build --workspace backend",
+    "build:web": "npm run build --workspace frontend",
+    "test:api": "npm run test --workspace backend",
+    "test:agents": "npm run test --workspace agents",
+    "test": "npm run test:contracts && npm run test:api && npm run test:agents",
+    "build": "npm run build:contracts && npm run build:api && npm run build:web",
+    "judge": "node scripts/judge.mjs",
+    "agent:buyer": "tsx agents/src/buyer.ts",
+    "agent:seller": "tsx agents/src/seller.ts",
+    "demo:x402": "tsx agents/src/x402-demo.ts",
+    "ci": "node scripts/ci.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

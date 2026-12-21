@@ -1,0 +1,272 @@
+{
+  "project": "TrustLayer",
+  "version": "1.0.0",
+  "deadline": "2026-12-29T20:00:00Z",
+  "rules": "Pick the first todo task whose depends_on are all done. Implement in <=90 min. Test. Commit task(Px-Ty). Update QUEUE/STATE/PROGRESS. Scope frozen after P0.",
+  "tasks": [
+    {
+      "id": "P0-T1",
+      "phase": "P0",
+      "version": "v0.0",
+      "title": "Planning files + scope lock",
+      "spec": "Create MAP.md, QUEUE.json, STATE.json, PROGRESS.md, DECISIONS.md, BACKLOG.md, SUBMISSION.md, .gitignore. Lock v1.0 scope.",
+      "acceptance": ["All planning files exist", "Queue covers P0-P8", "Scope lock documented"],
+      "depends_on": [],
+      "status": "done",
+      "files": ["MAP.md", "QUEUE.json", "STATE.json", "PROGRESS.md", "DECISIONS.md", "BACKLOG.md", "SUBMISSION.md", ".gitignore"]
+    },
+    {
+      "id": "P1-T1",
+      "phase": "P1",
+      "version": "v0.1",
+      "title": "Repo skeleton + repo-local Rust toolchain + workspace build",
+      "spec": "Monorepo layout, root package.json scripts, repo-local RUSTUP_HOME/CARGO_HOME toolchain with wasm target, escrow+policy contract crates that compile to wasm, initial git commit.",
+      "acceptance": ["cargo test compiles for both crates", "wasm artifacts build", "root README stub + .env.example", "git history started"],
+      "depends_on": ["P0-T1"],
+      "status": "todo",
+      "files": ["contracts/", "package.json", "README.md", ".env.example"]
+    },
+    {
+      "id": "P1-T2",
+      "phase": "P1",
+      "version": "v0.1",
+      "title": "Testnet accounts, TUSD SAC, first contract deploy",
+      "spec": "Deploy script: generate/fund deployer+buyer+seller+arbiter keys via Friendbot, deploy Test USDC SAC (issuer+faucet mint), deploy escrow+policy wasm, init both, write deployments/testnet.json. Verify with stellar CLI + RPC.",
+      "acceptance": ["4 funded testnet accounts", "TUSD SAC deployed & minted", "escrow+policy deployed & initialized", "deploy tx hashes recorded", "deployments/testnet.json committed"],
+      "depends_on": ["P1-T1"],
+      "status": "todo",
+      "files": ["scripts/deploy.ts", "deployments/testnet.json", "backend/config/demo-keys.testnet.json"]
+    },
+    {
+      "id": "P2-T1",
+      "phase": "P2",
+      "version": "v0.2",
+      "title": "Escrow contract full lifecycle",
+      "spec": "Implement create/fund/deliver/approve/auto_release/dispute/resolve/cancel/expire, typed events, TTL extension, errors, policy enforcement hook in fund, views.",
+      "acceptance": ["All functions implemented with require_auth", "Typed events on every transition", "TTL extended", "Policy hook wired", "Compiles to wasm"],
+      "depends_on": ["P1-T1"],
+      "status": "todo",
+      "files": ["contracts/escrow/src/lib.rs"]
+    },
+    {
+      "id": "P2-T2",
+      "phase": "P2",
+      "version": "v0.2",
+      "title": "Escrow unit test suite",
+      "spec": "Soroban testutils covering happy path, auth failures, invalid transitions, deadline expiry, challenge window, double release prevention, dispute splits (0/5000/10000 bps), cancel, policy rejection, event emission.",
+      "acceptance": ["15+ tests pass", "Auth tests use mock_all_auths vs explicit", "No ignored tests"],
+      "depends_on": ["P2-T1"],
+      "status": "todo",
+      "files": ["contracts/escrow/src/test.rs"]
+    },
+    {
+      "id": "P2-T3",
+      "phase": "P2",
+      "version": "v0.2",
+      "title": "Policy contract full logic + tests",
+      "spec": "set_policy/set_paused/allow/revoke/check_spend/can_spend/record_spend with daily rollover, per-tx cap, allowlist, pause, totals; reason codes; 12+ unit tests.",
+      "acceptance": ["check_spend reason codes documented", "daily rollover tested", "escrow->policy enforcement integration tested", "tests pass"],
+      "depends_on": ["P1-T1", "P2-T1"],
+      "status": "todo",
+      "files": ["contracts/policy/src/lib.rs", "contracts/policy/src/test.rs"]
+    },
+    {
+      "id": "P2-T4",
+      "phase": "P2",
+      "version": "v0.2",
+      "title": "Redeploy v0.2 + on-chain smoke via CLI",
+      "spec": "Redeploy final contracts, init, create/fund/deliver/approve a job via stellar CLI, record IDs+tx hashes in deployments/testnet.json and README.",
+      "acceptance": ["Fresh contract IDs", "Smoke job reaches Released on testnet", "Tx hashes captured"],
+      "depends_on": ["P1-T2", "P2-T2", "P2-T3"],
+      "status": "todo",
+      "files": ["deployments/testnet.json", "scripts/smoke-contracts.ts"]
+    },
+    {
+      "id": "P3-T1",
+      "phase": "P3",
+      "version": "v0.3",
+      "title": "Backend scaffold: config, DB schema, Soroban RPC client, signers",
+      "spec": "Node 24 + Hono + node:sqlite + zod. Config from env/deployments. RPC client (simulate, prepare, sign, submit, get tx, get events). Role signer registry. Health/config endpoints.",
+      "acceptance": ["GET /api/health returns chain health + contract ids", "DB migrates", "RPC submit helper works", "unit test for config parsing"],
+      "depends_on": ["P2-T4"],
+      "status": "todo",
+      "files": ["backend/src/", "backend/package.json"]
+    },
+    {
+      "id": "P3-T2",
+      "phase": "P3",
+      "version": "v0.3",
+      "title": "Receipt library: canonical JSON, hash, ed25519 sign/verify + tests",
+      "spec": "Deterministic canonicalization, sha256 payload/delivery/receipt hashes, seller signature over canonical body, verification returning granular checks. Unit tests incl. tamper cases.",
+      "acceptance": ["Canonical form stable across key order", "Signature verify roundtrip", "Tamper detection tests", "node:test suite green"],
+      "depends_on": ["P3-T1"],
+      "status": "todo",
+      "files": ["backend/src/receipts.ts", "backend/test/receipts.test.ts"]
+    },
+    {
+      "id": "P3-T3",
+      "phase": "P3",
+      "version": "v0.3",
+      "title": "Job orchestration API + indexer + receipts ledger + CSV",
+      "spec": "create/fund/deliver/approve/dispute/resolve/cancel/expire/auto-release endpoints using role signers; event indexer cursor loop; jobs projection; receipts ledger; CSV export; timeline endpoint.",
+      "acceptance": ["Full lifecycle via API on testnet", "Events indexed within 6s", "Receipts recorded with tx hashes", "CSV export valid"],
+      "depends_on": ["P3-T1", "P3-T2"],
+      "status": "todo",
+      "files": ["backend/src/routes/jobs.ts", "backend/src/indexer.ts", "backend/src/receipts.ts"]
+    },
+    {
+      "id": "P3-T4",
+      "phase": "P3",
+      "version": "v0.3",
+      "title": "Policy API + on-chain dry-run simulator",
+      "spec": "GET/PUT policy, pause/unpause, allowlist mutations, POST simulate -> simulate check_spend via RPC and map reason codes to human reasons + would-be spend context.",
+      "acceptance": ["simulate returns allowed/code/reason", "policy edits produce tx hashes", "paused policy blocks fund with decoded error"],
+      "depends_on": ["P3-T1", "P3-T2"],
+      "status": "todo",
+      "files": ["backend/src/routes/policies.ts", "backend/src/policy.ts"]
+    },
+    {
+      "id": "P3-T5",
+      "phase": "P3",
+      "version": "v0.3",
+      "title": "x402 paywall + verifier + replay guard",
+      "spec": "402 challenge endpoint with PAYMENT-REQUIRED, X-PAYMENT verification of real SAC transfer tx, X-PAYMENT-RESPONSE receipt, replay guard table, receipts entry. Tests with mocked RPC tx.",
+      "acceptance": ["402 -> pay -> 200 flow works on testnet", "Replay rejected", "Wrong amount/recipient rejected", "Receipt in ledger"],
+      "depends_on": ["P3-T3"],
+      "status": "todo",
+      "files": ["backend/src/x402.ts", "backend/test/x402.test.ts"]
+    },
+    {
+      "id": "P3-T6",
+      "phase": "P3",
+      "version": "v0.3",
+      "title": "Agent CLIs (buyer + seller) + x402 paid-call demo",
+      "spec": "Non-interactive agents: seller watches funded jobs, produces payload, delivers with signed receipt; buyer creates/funds (policy enforced), verifies receipt, approves or disputes. x402 demo call. Root npm scripts.",
+      "acceptance": ["npm run agent:seller + agent:buyer complete a job on testnet", "x402 demo prints 402->pay->200", "exit codes + logs clean"],
+      "depends_on": ["P3-T3", "P3-T5"],
+      "status": "todo",
+      "files": ["agents/", "package.json"]
+    },
+    {
+      "id": "P3-T7",
+      "phase": "P3",
+      "version": "v0.3",
+      "title": "Seed script + seeded demo story (good + bad job) + E2E smoke",
+      "spec": "Idempotent seed: policies, good job (auto-release path), bad job (hash mismatch -> dispute -> refund). Smoke script asserts final states from chain. npm run seed / smoke.",
+      "acceptance": ["Seed leaves 1 Released + 1 Refunded job", "Second seed run is idempotent", "Smoke exits 0 with assertions"],
+      "depends_on": ["P3-T3", "P3-T4"],
+      "status": "todo",
+      "files": ["scripts/seed.ts", "scripts/smoke-e2e.ts"]
+    },
+    {
+      "id": "P4-T1",
+      "phase": "P4",
+      "version": "v0.5",
+      "title": "Frontend scaffold + design system + API client",
+      "spec": "Vite+React+TS+Tailwind dark design system, layout/nav, API client with typed models, toasts, stellar.expert link helper, demo-mode banner.",
+      "acceptance": ["npm run dev:web serves app", "Typecheck passes", "Visual polish: tokens, cards, badges"],
+      "depends_on": ["P3-T3"],
+      "status": "todo",
+      "files": ["frontend/"]
+    },
+    {
+      "id": "P4-T2",
+      "phase": "P4",
+      "version": "v0.5",
+      "title": "Dashboard + jobs list + job detail with state timeline and role actions",
+      "spec": "Stats, policy summary, seeded job cards, detail view with stepper timeline, event log, action buttons per role/state, tx links, create-job modal.",
+      "acceptance": ["Judge can drive create/fund/deliver/approve/dispute/resolve from UI", "Timeline reflects on-chain events", "Optimistic refresh + error toasts"],
+      "depends_on": ["P4-T1"],
+      "status": "todo",
+      "files": ["frontend/src/pages/Dashboard.tsx", "frontend/src/pages/JobDetail.tsx"]
+    },
+    {
+      "id": "P4-T3",
+      "phase": "P4",
+      "version": "v0.5",
+      "title": "Policies UI with dry-run simulator + pause + allowlist editor",
+      "spec": "Policy cards, edit caps, pause toggle, allowlist add/remove, simulator with amount/seller presets showing on-chain reason + projected daily usage bar.",
+      "acceptance": ["Simulator hits backend simulate", "Pause blocks fund (decoded error shown)", "Edits persist on-chain"],
+      "depends_on": ["P4-T1", "P3-T4"],
+      "status": "todo",
+      "files": ["frontend/src/pages/Policies.tsx"]
+    },
+    {
+      "id": "P4-T4",
+      "phase": "P4",
+      "version": "v0.5",
+      "title": "Receipts ledger + CSV + verifier + x402 playground",
+      "spec": "Receipts table with filters, budget view, CSV download, delivery verifier (paste payload/hash/receipt) with granular checks, x402 playground calling premium endpoint and paying.",
+      "acceptance": ["CSV downloads", "Verifier shows hash/signature/on-chain checks", "x402 playground completes"],
+      "depends_on": ["P4-T1", "P3-T5", "P3-T6"],
+      "status": "todo",
+      "files": ["frontend/src/pages/Receipts.tsx", "frontend/src/pages/Verify.tsx"]
+    },
+    {
+      "id": "P4-T5",
+      "phase": "P4",
+      "version": "v0.5",
+      "title": "Judge Mode polish + responsive pass + screenshots",
+      "spec": "Guided judge checklist banner, empty/loading states, responsive, favicon/meta, screenshots for README.",
+      "acceptance": ["Judge checklist drives demo", "No console errors", "Screenshots captured"],
+      "depends_on": ["P4-T2", "P4-T3", "P4-T4"],
+      "status": "todo",
+      "files": ["frontend/src/", "docs/screenshots/"]
+    },
+    {
+      "id": "P5-T1",
+      "phase": "P5",
+      "version": "v0.8",
+      "title": "End-to-end integration + bug bash",
+      "spec": "Run judge flow twice from clean DB, fix all issues, verify indexer lag, error surfaces, chain links, CSV, mobile widths.",
+      "acceptance": ["Full demo script passes on testnet", "No unhandled errors", "Known bugs logged/fixed"],
+      "depends_on": ["P4-T5", "P3-T7"],
+      "status": "todo",
+      "files": ["docs/QA.md"]
+    },
+    {
+      "id": "P6-T1",
+      "phase": "P6",
+      "version": "v1.0",
+      "title": "Hardening: backend tests, CI workflow, lint/typecheck, security review",
+      "spec": "Backend route tests, contract edge tests, GitHub Actions CI (rust+node+web build), input validation review, replay/auth review, rate limit, error taxonomy.",
+      "acceptance": ["npm run ci green locally", "CI yaml valid", "No critical review findings"],
+      "depends_on": ["P5-T1"],
+      "status": "todo",
+      "files": [".github/workflows/ci.yml", "backend/test/"]
+    },
+    {
+      "id": "P6-T2",
+      "phase": "P6",
+      "version": "v1.0",
+      "title": "Docs: README, architecture, 5-min walkthrough, limitations, SUBMISSION",
+      "spec": "Production README with diagrams, contract IDs/tx hashes, setup, API reference, security model, limitations/roadmap; SUBMISSION.md with judging map.",
+      "acceptance": ["Fresh-clone instructions verified", "All contract IDs/tx links live", "Judging criteria mapped"],
+      "depends_on": ["P6-T1"],
+      "status": "todo",
+      "files": ["README.md", "SUBMISSION.md", "docs/ARCHITECTURE.md"]
+    },
+    {
+      "id": "P7-T1",
+      "phase": "P7",
+      "version": "v1.0",
+      "title": "Demo video script + shot list + assets",
+      "spec": "<3 min script with exact screens, timings, narration, fallback shots; title card asset.",
+      "acceptance": ["Script timed <3:00", "Every claim backed by on-screen proof", "Assets in docs/"],
+      "depends_on": ["P6-T2"],
+      "status": "todo",
+      "files": ["docs/DEMO_SCRIPT.md", "docs/assets/"]
+    },
+    {
+      "id": "P8-T1",
+      "phase": "P8",
+      "version": "v1.1",
+      "title": "Judge verification pass + buffer fixes",
+      "spec": "Simulate a judge: fresh clone, install, test, seed, walkthrough; fix friction; final STATE/PROGRESS; tag v1.0.",
+      "acceptance": ["Fresh-clone runbook works", "All tests green", "Tag v1.0 pushed locally", "Final report written"],
+      "depends_on": ["P7-T1"],
+      "status": "todo",
+      "files": ["docs/JUDGE_RUNBOOK.md"]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "current_version": "v0.0",
+  "current_phase": "P0",
+  "current_task": "P0-T1",
+  "last_commit": "none",
+  "updated_at": "2026-12-20T00:00:00Z",
+  "test_status": "not_run",
+  "next_up": "P1-T1: repo skeleton, repo-local Rust toolchain (RUSTUP_HOME/CARGO_HOME=.toolchain), escrow+policy crates compile to wasm",
+  "blockers": []
+}
