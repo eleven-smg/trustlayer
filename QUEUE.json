@@ -326,11 +326,11 @@
       "depends_on": [
         "P3-T3"
       ],
-      "status": "in-progress",
+      "status": "todo",
       "files": [
         "frontend/"
       ],
-      "updated_at": "2026-12-22"
+      "updated_at": "2026-12-23"
     },
     {
       "id": "P4-T2",

@@ -1,5 +1,5 @@
 {
-  "current_version": "v0.1",
+  "current_version": "v0.2",
   "current_phase": "P3",
   "current_task": "P3-T1: Backend scaffold (config, DB, RPC client, signers)",
   "last_commit": "584c383",
