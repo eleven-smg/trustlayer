@@ -112,7 +112,7 @@ function placeholderDeployment(assetMode: 'demo' | 'official'): Deployment {
         : {
             mode: 'demo',
             code: 'TUSD',
-            name: 'Test USDC (demo)',
+            name: 'Test USDC (TUSD)',
             issuer: '',
             contractId: '',
             decimals: 7,

@@ -27,4 +27,7 @@ contracts/Microsoft/
 *.log
 tmp/
 
+# soroban testutils writes failure snapshots next to the crate
+test_snapshots/
+
 cargo-check2.txt

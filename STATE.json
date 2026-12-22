@@ -1,11 +1,11 @@
 {
   "current_version": "v0.1",
   "current_phase": "P2",
-  "current_task": "P2-T2: Escrow unit test suite",
-  "last_commit": "d20a4f5",
+  "current_task": "P2-T4: Redeploy v0.2 + on-chain smoke",
+  "last_commit": "05b0a05",
   "updated_at": "2026-12-22",
-  "test_status": "complete_wasm_built",
-  "next_up": "P2-T3: Policy contract full logic + tests",
+  "test_status": "46_tests_green (29 escrow + 17 policy)",
+  "next_up": "P2-T4: Redeploy v0.2 + on-chain smoke via CLI",
   "blockers": [],
   "contract_ids": {
     "policy": "CCLTFEKODNW4UG6JQ5IACPUCLLFLZMWCF2E3HQHS46GJAVWHCQ7CB2RY",
@@ -14,5 +14,6 @@
   "tx_hashes": {
     "policy_deploy": "49fcc219c2b15739ad942c4e6cb31cb30d0c21b8796279ea4ff3fedcacd952be",
     "escrow_deploy": "c6da73e11c43ba9533ad057d6b86eb14bf8ed93fa62cb60805d64244f1bd4f9a"
-  }
+  },
+  "version": "v0.2"
 }

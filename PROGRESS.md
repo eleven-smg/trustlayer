@@ -54,3 +54,39 @@
 ## 2026-12-22 — P2-T2 — Escrow unit test suite
 - Starting escrow unit test suite implementation
 - 15+ tests covering happy path, auth failures, invalid transitions, deadline expiry, challenge window, double release prevention, dispute splits (0/5000/10000 bps), cancel, policy rejection, event emission
+
+## 2026-12-22 — P2-T2 DONE — Escrow unit test suite (29 tests green)
+- contracts/escrow/src/test.rs: 29 tests, all passing (cargo test -p trustlayer-escrow).
+- Coverage: init/config, create_job validation (amount/deadline/window/parties), fund (success,
+  deadline, double-fund, missing job), deliver, approve (release + double-release prevention),
+  auto_release (window active/elapsed), dispute (within/after window), resolve splits
+  (0/5000/10000 bps + invalid bps), cancel (unfunded/funded), expire (after/before deadline),
+  event emission, auth enforcement without mocked auths.
+- Host-test fix: crates switched to crate-type=["rlib"] (MinGW GNU ld cannot link the
+  testutils-enabled host cdylib: "export ordinal too large"; PE export cap 65535); wasm built
+  instead via scripts/build-wasm.ps1 (cargo rustc --crate-type=cdylib + stellar contract
+  optimize + freshness verification). Verified: escrow 20313 B, policy 13992 B. DECISIONS D-013.
+
+## 2026-12-22 — P2-T3 DONE — Policy contract fixes + test suite (17 tests green)
+- Contract fixes found by tests (DECISIONS D-014): set_paused owner check + NoPolicy;
+  record_spend rolling-window hard reset on 24h rollover (daily cap previously stopped
+  enforcing after day 1); set_policy keeps counters/paused for same token, resets window only
+  on token change; new get_policy view; NoPolicy errors instead of unwrap-panics;
+  set_allowed extend_ttl only when the key exists (revoke previously panicked).
+- contracts/policy/src/test.rs: 17 tests, all passing (cargo test -p trustlayer-policy).
+- Coverage: init/double-init/get_admin, set_policy persistence + owner rules, negative caps,
+  all six reason codes (1-6) on check_spend AND record_spend, daily accumulation, 24h rollover
+  (virtual + hard reset), allowlist add/revoke/ignored-when-off, unlimited caps, non-positive
+  amounts, counter semantics on updates, agent-auth enforcement, event emission.
+- Workspace: cargo test = 46 passed / 0 failed.
+
+## 2026-12-22 — Docs/tracker hygiene
+- SUBMISSION.md: retracted bogus "Windows linker blocks deployment" + "mock testnet deployment"
+  claims; real v0.1 contract IDs + tx hashes table added; v0.2 redeploy noted (P2-T4).
+- backend/src/config.ts: demo asset label fixed to "Test USDC (TUSD)".
+- DECISIONS.md: D-013 (rlib/wasm pipeline), D-014 (policy fixes), D-015 (toolchain correction).
+- P4-T1 marked in-progress: frontend scaffold exists (vite+react+tailwind) but is a stub;
+  design system/API client/pages still to build.
+- .gitignore: test_snapshots/ (soroban testutils failure snapshots).
+- Disk cleanup: removed failed-link dll remnants (171 MB), incremental cache, unneeded host
+  release build, stale wasm build dirs (~1.6 GB freed).

@@ -8,7 +8,7 @@
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, token, Address, BytesN, Env,
 };
-use trustlayer_shared::{Policy, PolicyError, evaluate, DAY_SECONDS, TTL_EXTEND, TTL_THRESHOLD};
+use trustlayer_shared::{Policy, evaluate, TTL_EXTEND, TTL_THRESHOLD};
 
 // Minimum challenge window a buyer can grant the seller's delivery (1 minute).
 pub const MIN_CHALLENGE_WINDOW: u64 = 60;

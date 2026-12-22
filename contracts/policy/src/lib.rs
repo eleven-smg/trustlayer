@@ -130,6 +130,10 @@ impl PolicyContract {
                 if prev.owner != owner {
                     return Err(PolicyError::NotOwner);
                 }
+                // Same token: keep the rolling-window counters and the pause flag
+                // (an owner updating caps mid-day must not grant a fresh allowance).
+                // Different token: reset the window; lifetime totals always persist.
+                let same_token = prev.token == token;
                 Policy {
                     owner: owner.clone(),
                     agent: agent.clone(),
@@ -138,8 +142,8 @@ impl PolicyContract {
                     daily_cap,
                     allowlist_only,
                     paused: prev.paused,
-                    spent_today: 0,
-                    day_start: now,
+                    spent_today: if same_token { prev.spent_today } else { 0 },
+                    day_start: if same_token { prev.day_start } else { now },
                     total_spent: prev.total_spent,
                     total_txs: prev.total_txs,
                     updated_at: now,
@@ -177,11 +181,16 @@ impl PolicyContract {
         Ok(())
     }
 
-    /// Owner kill switch.
+    /// Owner kill switch. Only the policy owner may toggle it.
     pub fn set_paused(env: Env, owner: Address, agent: Address, paused: bool) -> Result<(), PolicyError> {
         owner.require_auth();
         let mut policy_storage = env.storage().persistent();
-        let mut policy_obj: Policy = policy_storage.get(&DataKey::Policy(agent.clone())).unwrap();
+        let mut policy_obj: Policy = policy_storage
+            .get(&DataKey::Policy(agent.clone()))
+            .ok_or(PolicyError::NoPolicy)?;
+        if policy_obj.owner != owner {
+            return Err(PolicyError::NotOwner);
+        }
         policy_obj.paused = paused;
         policy_obj.updated_at = env.ledger().timestamp();
         policy_storage.set(&DataKey::Policy(agent.clone()), &policy_obj);
@@ -249,7 +258,9 @@ impl PolicyContract {
     pub fn record_spend(env: Env, agent: Address, seller: Address, amount: i128) -> Result<(), PolicyError> {
         agent.require_auth();
         let mut policy_storage = env.storage().persistent();
-        let mut p: Policy = policy_storage.get(&DataKey::Policy(agent.clone())).unwrap();
+        let mut p: Policy = policy_storage
+            .get(&DataKey::Policy(agent.clone()))
+            .ok_or(PolicyError::NoPolicy)?;
         if p.paused {
             return Err(PolicyError::Paused);
         }
@@ -269,16 +280,15 @@ impl PolicyContract {
                 return Err(PolicyError::SellerNotAllowed);
             }
         }
-        if p.daily_cap > 0 {
-            let now = env.ledger().timestamp();
-            let spent = if now.saturating_sub(p.day_start) >= DAY_SECONDS {
-                0
-            } else {
-                p.spent_today
-            };
-            if spent.saturating_add(amount) > p.daily_cap {
-                return Err(PolicyError::DailyCapExceeded);
-            }
+        let now = env.ledger().timestamp();
+        // Rolling-window rollover: once a full day has elapsed since day_start,
+        // the window resets before the cap check and the booking.
+        if now.saturating_sub(p.day_start) >= DAY_SECONDS {
+            p.spent_today = 0;
+            p.day_start = now;
+        }
+        if p.daily_cap > 0 && p.spent_today.saturating_add(amount) > p.daily_cap {
+            return Err(PolicyError::DailyCapExceeded);
         }
         p.spent_today = p.spent_today.saturating_add(amount);
         p.total_spent = p.total_spent.saturating_add(amount);
@@ -304,6 +314,11 @@ impl PolicyContract {
             .unwrap_or(false)
     }
 
+    /// View: read the full policy for an agent (used by the backend/API and tests).
+    pub fn get_policy(env: Env, agent: Address) -> Option<Policy> {
+        env.storage().persistent().get(&DataKey::Policy(agent))
+    }
+
     pub fn get_admin(env: Env) -> Result<Address, PolicyError> {
         env.storage()
             .instance()
@@ -322,17 +337,19 @@ impl PolicyContract {
     ) -> Result<(), PolicyError> {
         owner.require_auth();
         let mut policy_storage = env.storage().persistent();
-        let mut policy_obj: Policy = policy_storage.get(&DataKey::Policy(agent.clone())).unwrap();
+        let mut policy_obj: Policy = policy_storage
+            .get(&DataKey::Policy(agent.clone()))
+            .ok_or(PolicyError::NoPolicy)?;
         if policy_obj.owner != owner {
             return Err(PolicyError::NotOwner);
         }
         let key = DataKey::Allowed(agent.clone(), seller.clone());
         if allowed {
             policy_storage.set(&key, &true);
+            policy_storage.extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND);
         } else {
             policy_storage.remove(&key);
         }
-        policy_storage.extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND);
         // Update policy timestamp
         let mut p: Policy = policy_storage.get(&DataKey::Policy(agent.clone())).unwrap();
         p.updated_at = env.ledger().timestamp();

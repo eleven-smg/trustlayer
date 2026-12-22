@@ -6,8 +6,15 @@ license.workspace = true
 publish.workspace = true
 
 [lib]
-crate-type = ["cdylib", "rlib"]
+# rlib only on the host: Windows GNU ld fails linking the testutils-enabled
+# cdylib ("export ordinal too large"). The stellar CLI passes
+# --crate-type=cdylib explicitly for the wasm32v1-none build, so wasm output
+# is unaffected. See DECISIONS.md.
+crate-type = ["rlib"]
 
 [dependencies]
 soroban-sdk = "29.0.1"
 trustlayer-shared = { path = "../shared" }
+
+[dev-dependencies]
+soroban-sdk = { version = "29.0.1", features = ["testutils"] }

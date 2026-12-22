@@ -52,3 +52,38 @@ live-link hosting as a human follow-up in SUBMISSION.md. All contract/tx links a
 ## D-012 — gh CLI unauthenticated
 Cannot create/push the public GitHub repo from this machine. Repo is fully git-initialized with
 task commits; SUBMISSION.md lists `gh repo create` + push as the only human step.
+
+## D-013 — Host tests use rlib-only crates; wasm via scripts/build-wasm.ps1
+On this machine (MinGW GNU toolchain), linking the HOST cdylib of a contract crate with the
+soroban `testutils` feature fails: GNU ld reports `export ordinal too large: 73690` (the PE
+export table caps at 65535 entries). Verified 2026-12-22 on trustlayer (sdk 29.0.1) and
+confirmed the same class of failure on guardrail (sdk 30.1.0: its test exes linked, but
+`target/debug/build/guardrail/*/out/guardrail.dll` is 0 bytes).
+
+Decision: contract crates declare `crate-type = ["rlib"]` so `cargo test` works natively
+(46 tests: 29 escrow + 17 policy, all green). `stellar contract build` only builds crates that
+list cdylib in their manifest, so with rlib-only it silently no-ops (exit 0, no output).
+`scripts/build-wasm.ps1` reproduces the CLI pipeline without the manifest filter:
+`cargo rustc --crate-type=cdylib --target=wasm32v1-none --release` (the CLI passes the same
+flag; command line overrides the manifest) + `stellar contract optimize` + freshness/size
+verification. Artifacts land in `contracts/target/wasm32v1-none/release/`.
+
+## D-014 — Policy contract v0.2 correctness fixes (found by its test suite)
+1. `set_paused` now verifies the caller owns the policy (previously any caller could pause any
+   agent) and returns NoPolicy instead of panicking on a missing policy.
+2. `record_spend` hard-resets the rolling 24h window on rollover (spent_today=0, day_start=now)
+   before the cap check. Previously the window never reset, so the daily cap silently stopped
+   enforcing after day 1.
+3. `set_policy` updates keep the rolling-window counters and paused flag for the same token and
+   reset only the window for a different token; lifetime totals always persist. An owner updating
+   caps mid-day no longer grants a fresh daily allowance.
+4. New view `get_policy(agent) -> Option<Policy>` for the backend/API and tests.
+5. `set_allowed`/`set_paused`/`record_spend` return NoPolicy (error) instead of unwrap-panic.
+
+## D-015 — Toolchain correction (supersedes parts of D-002/D-003)
+Actual working setup (verified by real wasm artifacts + testnet deploys): global rustup toolchain
+stable-x86_64-pc-windows-gnu (rustc/cargo 1.100.1), soroban-sdk 29.0.1 (NOT 30.x), stellar CLI
+30.1.0. No repo-local .toolchain/ is needed (the earlier rustup-download failures were a shim/
+network issue fixed by RUSTUP_TOOLCHAIN pinning per BUILD-RECIPE.md). The earlier
+"msvc link.exe not found / Rust limitation" statements were wrong and are retracted: wasm builds
+and testnet deploys work on this machine (see P1-T2 commit + deployments/testnet.json).

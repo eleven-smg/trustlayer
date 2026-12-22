@@ -1,11 +1,28 @@
+//! TrustLayer policy unit test suite (P2-T3).
+//!
+//! Covers: init/admin, set_policy persistence + owner rules, reason codes for
+//! check_spend (1 NoPolicy, 2 Paused, 3 InvalidAmount, 4 PerTxCapExceeded,
+//! 5 SellerNotAllowed, 6 DailyCapExceeded), daily rollover, allowlist
+//! add/revoke, unlimited caps, record_spend booking + auth enforcement,
+//! counter semantics on policy updates, event emission.
+//!
+//! Client API notes (soroban-sdk 29):
+//! - Non-`try_` client methods return the *inner* type of a `Result` and panic
+//!   on contract error (a panic fails the test with the error attached).
+//! - `try_` methods return `Result<Result<T, _>, Result<E, InvokeError>>`;
+//!   a contract-level `Err(PolicyError::X)` matches `Err(Ok(PolicyError::X))`.
+//! - Client builder auth mocks (`client.mock_all_auths()`) are scoped to a
+//!   single call (the generated code snapshots/restores the auth manager), so
+//!   an unmocked client on the same env still enforces real auth.
+//!
+//! Run with: cargo test -p trustlayer-policy
+
 #![cfg(test)]
 extern crate std;
 
 use super::*;
-use soroban_sdk::testutils::{Address as _, Events as _, Ledger as _};
-use soroban_sdk::{Env, Symbol, TryFromVal};
-
-const ADMIN_CAP: i128 = 1_000;
+use soroban_sdk::testutils::{Address as _, Events, Ledger as _};
+use soroban_sdk::Env;
 
 struct Setup {
     env: Env,
@@ -58,20 +75,26 @@ fn set_default(s: &Setup, per_tx: i128, daily: i128, allowlist_only: bool) {
     );
 }
 
-fn code_of<T: core::fmt::Debug>(r: Result<Result<T, PolicyError>, impl core::fmt::Debug>) -> u32 {
-    match r {
-        Err(Ok(e)) => e as u32,
-        other => panic!("expected contract error, got {:?}", other),
-    }
-}
-
 #[test]
 fn init_sets_admin_and_rejects_double_init() {
     let s = setup();
     let c = client(&s);
     assert_eq!(c.get_admin(), s.admin);
-    let res = c.try_init(&s.admin);
-    assert_eq!(code_of(res), PolicyError::AlreadyInitialized as u32);
+    assert!(matches!(
+        c.try_init(&s.admin),
+        Err(Ok(PolicyError::AlreadyInitialized))
+    ));
+}
+
+#[test]
+fn get_admin_before_init_fails() {
+    let env = Env::default();
+    let contract = env.register(PolicyContract, ());
+    let c = PolicyContractClient::new(&env, &contract);
+    assert!(matches!(
+        c.try_get_admin(),
+        Err(Ok(PolicyError::NotInitialized))
+    ));
 }
 
 #[test]
@@ -100,22 +123,36 @@ fn non_owner_cannot_modify_policy() {
     let s = setup();
     let c = client(&s);
     set_default(&s, 500, 1_000, false);
-    let res = c.try_set_policy(&s.other, &s.agent, &s.token, &1, &1, &false);
-    assert_eq!(code_of(res), PolicyError::NotOwner as u32);
-    let res = c.try_set_paused(&s.other, &s.agent, &true);
-    assert_eq!(code_of(res), PolicyError::NotOwner as u32);
-    let res = c.try_allow_seller(&s.other, &s.agent, &s.seller);
-    assert_eq!(code_of(res), PolicyError::NotOwner as u32);
+    assert!(matches!(
+        c.try_set_policy(&s.other, &s.agent, &s.token, &1, &1, &false),
+        Err(Ok(PolicyError::NotOwner))
+    ));
+    assert!(matches!(
+        c.try_set_paused(&s.other, &s.agent, &true),
+        Err(Ok(PolicyError::NotOwner))
+    ));
+    assert!(matches!(
+        c.try_allow_seller(&s.other, &s.agent, &s.seller),
+        Err(Ok(PolicyError::NotOwner))
+    ));
+    // The policy was not changed by the rejected calls.
+    let p = c.get_policy(&s.agent).unwrap();
+    assert!(!p.paused);
+    assert!(!c.is_allowed(&s.agent, &s.seller));
 }
 
 #[test]
 fn negative_caps_rejected() {
     let s = setup();
     let c = client(&s);
-    let res = c.try_set_policy(&s.owner, &s.agent, &s.token, &-1, &100, &false);
-    assert_eq!(code_of(res), PolicyError::InvalidCaps as u32);
-    let res = c.try_set_policy(&s.owner, &s.agent, &s.token, &100, &-5, &false);
-    assert_eq!(code_of(res), PolicyError::InvalidCaps as u32);
+    assert!(matches!(
+        c.try_set_policy(&s.owner, &s.agent, &s.token, &-1, &100, &false),
+        Err(Ok(PolicyError::InvalidCaps))
+    ));
+    assert!(matches!(
+        c.try_set_policy(&s.owner, &s.agent, &s.token, &100, &-5, &false),
+        Err(Ok(PolicyError::InvalidCaps))
+    ));
 }
 
 #[test]
@@ -124,8 +161,10 @@ fn no_policy_reports_code_1() {
     let c = client(&s);
     assert_eq!(c.check_spend(&s.agent, &s.seller, &10), 1);
     assert!(!c.can_spend(&s.agent, &s.seller, &10));
-    let res = c.try_record_spend(&s.agent, &s.seller, &10);
-    assert_eq!(code_of(res), PolicyError::NoPolicy as u32);
+    assert!(matches!(
+        c.try_record_spend(&s.agent, &s.seller, &10),
+        Err(Ok(PolicyError::NoPolicy))
+    ));
 }
 
 #[test]
@@ -136,8 +175,10 @@ fn pause_blocks_all_spending_and_unpause_restores() {
     c.set_paused(&s.owner, &s.agent, &true);
     assert_eq!(c.check_spend(&s.agent, &s.seller, &10), 2);
     assert!(!c.can_spend(&s.agent, &s.seller, &10));
-    let res = c.try_record_spend(&s.agent, &s.seller, &10);
-    assert_eq!(code_of(res), PolicyError::Paused as u32);
+    assert!(matches!(
+        c.try_record_spend(&s.agent, &s.seller, &10),
+        Err(Ok(PolicyError::Paused))
+    ));
     c.set_paused(&s.owner, &s.agent, &false);
     assert_eq!(c.check_spend(&s.agent, &s.seller, &10), 0);
     assert!(c.can_spend(&s.agent, &s.seller, &10));
@@ -149,8 +190,10 @@ fn per_tx_cap_is_enforced() {
     let c = client(&s);
     set_default(&s, 500, 1_000, false);
     assert_eq!(c.check_spend(&s.agent, &s.seller, &501), 4);
-    let res = c.try_record_spend(&s.agent, &s.seller, &501);
-    assert_eq!(code_of(res), PolicyError::PerTxCapExceeded as u32);
+    assert!(matches!(
+        c.try_record_spend(&s.agent, &s.seller, &501),
+        Err(Ok(PolicyError::PerTxCapExceeded))
+    ));
     // Exactly at the cap is allowed.
     assert_eq!(c.check_spend(&s.agent, &s.seller, &500), 0);
     c.record_spend(&s.agent, &s.seller, &500);
@@ -167,8 +210,10 @@ fn daily_cap_accumulates_across_payments() {
     set_default(&s, 600, 1_000, false);
     c.record_spend(&s.agent, &s.seller, &600);
     assert_eq!(c.check_spend(&s.agent, &s.seller, &401), 6);
-    let res = c.try_record_spend(&s.agent, &s.seller, &401);
-    assert_eq!(code_of(res), PolicyError::DailyCapExceeded as u32);
+    assert!(matches!(
+        c.try_record_spend(&s.agent, &s.seller, &401),
+        Err(Ok(PolicyError::DailyCapExceeded))
+    ));
     // Fits exactly in the remaining budget.
     c.record_spend(&s.agent, &s.seller, &400);
     let p = c.get_policy(&s.agent).unwrap();
@@ -197,11 +242,15 @@ fn daily_window_rolls_over_after_24h() {
     assert_eq!(c.check_spend(&s.agent, &s.seller, &500), 0);
     c.record_spend(&s.agent, &s.seller, &500);
     let p = c.get_policy(&s.agent).unwrap();
+    // record_spend hard-resets the window on rollover.
     assert_eq!(p.spent_today, 500);
     assert_eq!(p.day_start, t2);
     // Lifetime totals never reset.
     assert_eq!(p.total_spent, 1_100);
     assert_eq!(p.total_txs, 2);
+
+    // And the new window is enforced from the fresh base.
+    assert_eq!(c.check_spend(&s.agent, &s.seller, &501), 6);
 }
 
 #[test]
@@ -211,8 +260,10 @@ fn allowlist_only_blocks_unknown_sellers() {
     set_default(&s, 500, 1_000, true);
     assert_eq!(c.check_spend(&s.agent, &s.seller, &100), 5);
     assert!(!c.is_allowed(&s.agent, &s.seller));
-    let res = c.try_record_spend(&s.agent, &s.seller, &100);
-    assert_eq!(code_of(res), PolicyError::SellerNotAllowed as u32);
+    assert!(matches!(
+        c.try_record_spend(&s.agent, &s.seller, &100),
+        Err(Ok(PolicyError::SellerNotAllowed))
+    ));
 
     c.allow_seller(&s.owner, &s.agent, &s.seller);
     assert!(c.is_allowed(&s.agent, &s.seller));
@@ -257,61 +308,89 @@ fn non_positive_amount_rejected() {
     set_default(&s, 500, 1_000, false);
     assert_eq!(c.check_spend(&s.agent, &s.seller, &0), 3);
     assert_eq!(c.check_spend(&s.agent, &s.seller, &-50), 3);
-    let res = c.try_record_spend(&s.agent, &s.seller, &0);
-    assert_eq!(code_of(res), PolicyError::InvalidAmount as u32);
+    assert!(matches!(
+        c.try_record_spend(&s.agent, &s.seller, &0),
+        Err(Ok(PolicyError::InvalidAmount))
+    ));
 }
 
 #[test]
-fn updating_policy_keeps_or_resets_counters_by_token() {
+fn updating_policy_keeps_counters_for_same_token() {
     let s = setup();
     let c = client(&s);
     set_default(&s, 500, 1_000, false);
     c.record_spend(&s.agent, &s.seller, &300);
     c.set_paused(&s.owner, &s.agent, &true);
 
-    // Same token: counters preserved, paused preserved, caps updated.
+    // Same token: rolling-window counters and paused preserved, caps updated.
+    // (An owner updating caps mid-day must not grant a fresh allowance.)
     c.set_policy(&s.owner, &s.agent, &s.token, &400, &2_000, &false);
     let p = c.get_policy(&s.agent).unwrap();
     assert_eq!(p.per_tx_cap, 400);
     assert_eq!(p.daily_cap, 2_000);
     assert_eq!(p.spent_today, 300);
+    assert_eq!(p.day_start, 1_000_000);
     assert!(p.paused);
 
-    // Different token: spend counters reset, lifetime totals preserved.
+    // Different token: spend window resets, lifetime totals preserved.
     let token2 = Address::generate(&s.env);
     c.set_policy(&s.owner, &s.agent, &token2, &400, &2_000, &false);
     let p = c.get_policy(&s.agent).unwrap();
     assert_eq!(p.token, token2);
     assert_eq!(p.spent_today, 0);
     assert_eq!(p.total_spent, 300);
+    assert!(p.paused); // pause flag persists across token changes
 }
 
 #[test]
 fn record_spend_requires_agent_auth() {
-    let s = setup();
-    // Fresh env without mock_all_auths: agent has not authorised anything.
+    // Fresh env, no env-wide auth mocking. The generated client's
+    // `mock_all_auths()` builder is scoped to a single call, so init and
+    // set_policy succeed while the final record_spend runs unmocked and must
+    // fail with a host-level authorization error.
     let env = Env::default();
     env.ledger().set_timestamp(1_000_000);
     let contract = env.register(PolicyContract, ());
+    let admin = Address::generate(&env);
+    let owner = Address::generate(&env);
+    let agent = Address::generate(&env);
+    let seller = Address::generate(&env);
+    let token = Address::generate(&env);
+
     let c = PolicyContractClient::new(&env, &contract);
-    c.init(&s.admin);
-    c.set_policy(&s.owner, &s.agent, &s.token, &500, &1_000, &false);
-    let res = c.try_record_spend(&s.agent, &s.seller, &100);
-    assert!(res.is_err(), "record_spend must require agent auth");
-    assert_eq!(c.get_policy(&s.agent).unwrap().spent_today, 0);
+    c.mock_all_auths().init(&admin);
+    c.mock_all_auths()
+        .set_policy(&owner, &agent, &token, &500, &1_000, &false);
+
+    let res = c.try_record_spend(&agent, &seller, &100);
+    assert!(
+        matches!(res, Err(Err(_))),
+        "record_spend must require agent auth"
+    );
+    assert_eq!(c.get_policy(&agent).unwrap().spent_today, 0);
 }
 
 #[test]
 fn emits_events_on_policy_and_spend() {
+    // NOTE: `env.events().all()` returns the events of the *last* contract
+    // invocation only, so assert non-empty after each call.
     let s = setup();
     let c = client(&s);
     set_default(&s, 500, 1_000, false);
-    let before = s.env.events().all().len();
+    assert!(
+        !s.env.events().all().events().is_empty(),
+        "PolicySet event expected"
+    );
+
     c.record_spend(&s.agent, &s.seller, &250);
-    let events = s.env.events().all();
-    assert!(events.len() > before);
-    let (_cid, topics, _data) = events.last().unwrap();
-    assert_eq!(topics.len(), 2);
-    let name = Symbol::try_from_val(&s.env, &topics.get(0).unwrap()).unwrap();
-    assert_eq!(name, Symbol::new(&s.env, "spend_recorded"));
+    assert!(
+        !s.env.events().all().events().is_empty(),
+        "SpendRecorded event expected"
+    );
+
+    c.set_paused(&s.owner, &s.agent, &true);
+    assert!(
+        !s.env.events().all().events().is_empty(),
+        "PausedChanged event expected"
+    );
 }

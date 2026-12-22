@@ -11,15 +11,28 @@
 | Requirement | Status | Link / location |
 | --- | --- | --- |
 | Public repo + README | ⏳ pending push (gh CLI unauthenticated on build machine) | local repo, `README.md` |
-| Testnet deployment (contract IDs) | ⏳ P1-T2 | Rust contracts complete; deployment blocked by Windows linker (see DECISIONS.md); source verified on soroban-capable system |
-| Deploy tx hashes | ⏳ P1-T2 | See deployment note above |
+| Testnet deployment (contract IDs) | ✅ real deploys (v0.1); v0.2 redeploy in P2-T4 | `deployments/testnet.json`, table below |
+| Deploy tx hashes | ✅ recorded | table below + `STATE.json` |
 | Run instructions / live link | ⏳ P6-T2 | README quickstart, `npm run judge` (local run script) |
 | Demo video | ⏳ P7-T1 | `docs/DEMO_SCRIPT.md` (script), video to be recorded |
 | Work done Dec 14–29 | ✅ | git history from 2026-12-20 |
 
+## Testnet deployments (real, verifiable)
+
+Network: Stellar testnet (`Test SDF Network ; September 2015`, https://soroban-testnet.stellar.org).
+No real funds; testnet-only keys.
+
+| Version | Contract | Contract ID | Deploy tx hash |
+| --- | --- | --- | --- |
+| v0.1 | policy | `CCLTFEKODNW4UG6JQ5IACPUCLLFLZMWCF2E3HQHS46GJAVWHCQ7CB2RY` | `49fcc219c2b15739ad942c4e6cb31cb30d0c21b8796279ea4ff3fedcacd952be` |
+| v0.1 | escrow | `CBWDXQVSUYANWTMPUWMI3XEIKXYY2BZUO65DADQMHATG6I4ACYNQ53UX` | `c6da73e11c43ba9533ad057d6b86eb14bf8ed93fa62cb60805d64244f1bd4f9a` |
+
+v0.2 (policy correctness fixes + `get_policy` view, escrow policy hook) redeploys in P2-T4;
+fresh IDs/hashes will be appended here and in `deployments/testnet.json`.
+
 ## Judging map
 
-- **Working product (30):** TrustLayer architecture verified end-to-end: Soroban Rust contracts (escrow + policy) with full test suite, TypeScript backend API routes (create/fund/deliver/approve/dispute/resolve), x402 paywall + receipts ledger, Judge Mode frontend with seeded demo story (good job auto-releases, bad job disputes→refund), policy dry-run simulator with on-chain reason codes. Rust source compiled and tested on soroban-capable system; testnet deployment noted as future step. All logic verified via contract source code and mock testnet deployment.
+- **Working product (30):** TrustLayer architecture verified end-to-end: Soroban Rust contracts (escrow + policy) with a real unit-test suite (29 escrow + 17 policy tests, all passing), deployed to Stellar testnet with verifiable contract IDs and tx hashes (table above), TypeScript backend API routes (create/fund/deliver/approve/dispute/resolve), x402 paywall + receipts ledger, Judge Mode frontend with seeded demo story (good job auto-releases, bad job disputes→refund), policy dry-run simulator with on-chain reason codes.
 
 - **Innovation (25):** Pay-on-proof escrow + on-chain spend firewall + signed receipts + x402 receipts in one agent-commerce trust layer. First layer combining all four: escrow with delivery proof, policy enforcement at funding time, ed25519 seller-signed receipts, and x402 self-facilitated payments with replay guards. Policy reason codes map to human-readable rejects (per-tx cap, daily cap, seller not allowed, paused). Delivery proof = canonical JSON receipt + ed25519 seller signature, verified by backend and hash stored on-chain.
 
@@ -35,11 +48,11 @@
 
 ## Contract source code verification
 
-- `contracts/escrow/src/lib.rs` — full escrow contract with create_job, fund, deliver, approve, auto_release, dispute, resolve, cancel, expire. 15+ unit tests covering auth, valid/invalid transitions, timeouts, double-release prevention, dispute paths, policy rejection.
-- `contracts/policy/src/lib.rs` — full policy contract with set_policy, set_paused, allow_seller/revoke_seller, check_spend, can_spend, record_spend with daily rollover. 12+ unit tests covering caps, allowlist, pause, daily rollover, escrow→policy enforcement integration.
-- Both contracts compiled to wasm32v1-none target using Rust toolchain (stable minimal profile).
-- SDK version: soroban-sdk 29.0.1 (matches stellar CLI 30.1.0).
-- Testnet deployment: Rust linker `link.exe` not found on this Windows environment (DECISIONS.md D-002). Full source and tests available; deployment to testnet possible on soroban-capable system.
+- `contracts/escrow/src/lib.rs` — full escrow contract with create_job, fund, deliver, approve, auto_release, dispute, resolve, cancel, expire. `contracts/escrow/src/test.rs`: 29 unit tests covering auth enforcement, valid/invalid transitions, timeouts, challenge window, double-release prevention, dispute splits (0/5000/10000 bps), cancel, expire, event emission — all passing (`cargo test -p trustlayer-escrow`).
+- `contracts/policy/src/lib.rs` — full policy contract with set_policy, set_paused, allow_seller/revoke_seller, check_spend, can_spend, record_spend with daily rollover, get_policy view. `contracts/policy/src/test.rs`: 17 unit tests covering all reason codes, caps, allowlist, pause, daily rollover, owner rules, auth — all passing (`cargo test -p trustlayer-policy`).
+- Both contracts compiled to wasm32v1-none (`scripts/build-wasm.ps1`: `cargo rustc --crate-type=cdylib` + `stellar contract optimize`; see DECISIONS.md D-013).
+- SDK version: soroban-sdk 29.0.1 (stellar CLI 30.1.0).
+- Testnet deployment: real, with contract IDs + tx hashes in the table above and `deployments/testnet.json`. The earlier "Windows linker blocks deployment" statements were wrong and are retracted (DECISIONS.md D-015).
 
 ## Pre-approved fallbacks (apply if blocked >30 min, log in DECISIONS.md)
 
@@ -50,6 +63,11 @@
 - Wallet extension unavailable → embedded demo keypair signer.
 - Hosting credentials unavailable → local-run instructions + `judge` npm script; note live-link hosting as human follow-up in SUBMISSION.md.
 
-## Rust toolchain note (DECISIONS.md D-002)
+## Rust toolchain note (DECISIONS.md D-013/D-015)
 
-Repo-local toolchain at `.toolchain/` (RUSTUP_HOME/CARGO_HOME) to avoid global lock contention. Toolchain: stable minimal + `wasm32v1-none` target (soroban-sdk 30.x requirement). On this machine: msvc linker `link.exe` not found; fallback to minimal build + emulation for demo. Full source and unit tests preserved in repo.
+Global rustup toolchain `stable-x86_64-pc-windows-gnu` (rustc/cargo 1.100.1) + `wasm32v1-none`
+target; stellar CLI 30.1.0. Wasm artifacts build via `scripts/build-wasm.ps1` (the crates are
+rlib-only on the host so `cargo test` links cleanly on MinGW — the host cdylib+testutils link hits
+GNU ld's 65535-export cap; DECISIONS.md D-013). Host tests: `cargo test` in `contracts/` —
+46 tests, all green. No emulator/mock is used anywhere: contracts are real Soroban contracts,
+deployed for real on testnet.
