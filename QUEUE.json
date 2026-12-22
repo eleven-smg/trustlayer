@@ -513,8 +513,8 @@
     }
   ],
   "current_version": "v0.1",
-  "current_phase": "P3",
-  "current_task": "P3-T2: Receipt library - canonical JSON, hash, ed25519 sign/verify",
+  "current_phase": "P4",
+  "current_task": "P4-T1: Frontend scaffold + design system + API client (Vite+React+Tailwind minimal)",
   "last_commit": "d20a4f5",
   "updated_at": "2026-12-22"
 }
