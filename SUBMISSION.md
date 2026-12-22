@@ -20,15 +20,28 @@
 ## Testnet deployments (real, verifiable)
 
 Network: Stellar testnet (`Test SDF Network ; September 2015`, https://soroban-testnet.stellar.org).
-No real funds; testnet-only keys.
+No real funds; testnet-only keys. Full details: `deployments/testnet.json`.
 
-| Version | Contract | Contract ID | Deploy tx hash |
+**v0.2 (current — policy correctness fixes, `get_policy` view, escrow policy hook; deployed + initialized 2026-12-22):**
+
+| Contract | Contract ID | Deploy tx | Init tx |
 | --- | --- | --- | --- |
-| v0.1 | policy | `CCLTFEKODNW4UG6JQ5IACPUCLLFLZMWCF2E3HQHS46GJAVWHCQ7CB2RY` | `49fcc219c2b15739ad942c4e6cb31cb30d0c21b8796279ea4ff3fedcacd952be` |
-| v0.1 | escrow | `CBWDXQVSUYANWTMPUWMI3XEIKXYY2BZUO65DADQMHATG6I4ACYNQ53UX` | `c6da73e11c43ba9533ad057d6b86eb14bf8ed93fa62cb60805d64244f1bd4f9a` |
+| policy | `CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5` | `c474a2332671cca104294ca15bcbdd0e773b2aa9f72bf81d81dac976c3de77ae` | `29d8c4293a951818fb9caf800a1682ff5f9d3d8c659f0bd75ce8f40d92eaf704` |
+| escrow | `CCTJUJAV6IOXZS6U22E3NCLPLQH5JPV3YSSSXZQP72CRP5SEHGL3S6ML` | `40a9221fd48d1c82b457c5dc34acd788af5681327083f7eeb6a04fc655097015` | `01dbe82bc25282884a4b43cd2c09ed945584b0a1450586f4ea4062433c424daf` |
 
-v0.2 (policy correctness fixes + `get_policy` view, escrow policy hook) redeploys in P2-T4;
-fresh IDs/hashes will be appended here and in `deployments/testnet.json`.
+Escrow admin = deployer `GCMBOEBM7WJBRMNZ6WXRGHMGYGDWPUW2OO7JPW53MVWMRUAWAH5YIILJ`; verified via
+`get_config` view on-chain. A `set_policy_contract` tx (`44f7cf2df608b965fa40e44acd520fa73dfac047231b8f62eddbb429bc8cec31`)
+confirmed on-chain, but the stellar CLI's `Option<Address>` arg parsing delivered `None` for the
+formats tried, so the stored policy link is not yet set — the escrow `fund()` hook does not depend
+on it (shared `evaluate`; full enforcement is backend-side). It will be set via the TS SDK in P3.
+
+**v0.1 (superseded):** policy `CCLTFEKODNW4UG6JQ5IACPUCLLFLZMWCF2E3HQHS46GJAVWHCQ7CB2RY`
+(tx `49fcc219c2b15739ad942c4e6cb31cb30d0c21b8796279ea4ff3fedcacd952be`),
+escrow `CBWDXQVSUYANWTMPUWMI3XEIKXYY2BZUO65DADQMHATG6I4ACYNQ53UX`
+(tx `c6da73e11c43ba9533ad057d6b86eb14bf8ed93fa62cb60805d64244f1bd4f9a`).
+
+Pending for full on-chain smoke (P2-T4): a "Test USDC (TUSD)" demo token contract (the fund step
+transfers tokens), then create → fund → deliver → approve → Released with recorded tx hashes.
 
 ## Judging map
 

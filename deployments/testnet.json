@@ -1,0 +1,56 @@
+{
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "explorer": "https://stellar.expert/explorer/testnet",
+  "version": "v0.2",
+  "deployedAt": "2026-12-22T22:45:00Z",
+  "deployer": "GCMBOEBM7WJBRMNZ6WXRGHMGYGDWPUW2OO7JPW53MVWMRUAWAH5YIILJ",
+  "accounts": {
+    "deployer": "GCMBOEBM7WJBRMNZ6WXRGHMGYGDWPUW2OO7JPW53MVWMRUAWAH5YIILJ",
+    "buyer": "GAEWJDO3ZVMCUG643JTJIHJ45XYWMJZCFZC34I2TDX3AX6MDIEGO6TDD",
+    "seller": "GB4WG6ESPZQF2WOBHQ4QT6UKL4LL4CR4ABMV3XEUAXYHHH2B6B5ZLXUE",
+    "arbiter": "GA5ORTHFM6ZYTJ5YGNH3OVZJZT5SU3GFZIODG3G4GHJDYUH2PNOFIXP5"
+  },
+  "contracts": {
+    "policy": {
+      "id": "CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5",
+      "deployTxHash": "c474a2332671cca104294ca15bcbdd0e773b2aa9f72bf81d81dac976c3de77ae",
+      "initTxHash": "29d8c4293a951818fb9caf800a1682ff5f9d3d8c659f0bd75ce8f40d92eaf704",
+      "admin": "GCMBOEBM7WJBRMNZ6WXRGHMGYGDWPUW2OO7JPW53MVWMRUAWAH5YIILJ",
+      "wasmSha256": "see build log",
+      "wasmBytes": 13992
+    },
+    "escrow": {
+      "id": "CCTJUJAV6IOXZS6U22E3NCLPLQH5JPV3YSSSXZQP72CRP5SEHGL3S6ML",
+      "deployTxHash": "40a9221fd48d1c82b457c5dc34acd788af5681327083f7eeb6a04fc655097015",
+      "initTxHash": "01dbe82bc25282884a4b43cd2c09ed945584b0a1450586f4ea4062433c424daf",
+      "admin": "GCMBOEBM7WJBRMNZ6WXRGHMGYGDWPUW2OO7JPW53MVWMRUAWAH5YIILJ",
+      "policyContractTxHash": "44f7cf2df608b965fa40e44acd520fa73dfac047231b8f62eddbb429bc8cec31",
+      "policyContractNote": "set_policy_contract tx confirmed successful on-chain; stellar CLI Option<Address> arg parsing delivered None for the formats tried ({\"Contract\":...} and JSON string), so the stored policy_contract link is not yet set on-chain. The escrow fund() hook does not depend on it (uses shared evaluate; full enforcement is backend-side per D-013/P3 design). Will be set via the TS SDK in P3-T1/P3-T3.",
+      "wasmBytes": 20313
+    }
+  },
+  "previousV0_1": {
+    "policy": {
+      "id": "CCLTFEKODNW4UG6JQ5IACPUCLLFLZMWCF2E3HQHS46GJAVWHCQ7CB2RY",
+      "deployTxHash": "49fcc219c2b15739ad942c4e6cb31cb30d0c21b8796279ea4ff3fedcacd952be"
+    },
+    "escrow": {
+      "id": "CBWDXQVSUYANWTMPUWMI3XEIKXYY2BZUO65DADQMHATG6I4ACYNQ53UX",
+      "deployTxHash": "c6da73e11c43ba9533ad057d6b86eb14bf8ed93fa62cb60805d64244f1bd4f9a"
+    },
+    "note": "v0.1 contracts remain on testnet (uninitialized at deploy time; init failed then due to depleted account balance). Superseded by v0.2 above."
+  },
+  "asset": {
+    "mode": "demo",
+    "label": "Test USDC (TUSD)",
+    "code": "TUSD",
+    "decimals": 7,
+    "status": "not yet deployed on testnet; required for the P2-T4 smoke job (fund step transfers tokens). Planned: minimal SEP-41-style faucet token contract in this repo."
+  },
+  "smoke": {
+    "status": "pending",
+    "note": "Full lifecycle smoke (create -> fund -> deliver -> approve -> Released) requires the TUSD demo token contract. CLI lifecycle up to Created is possible without it."
+  }
+}

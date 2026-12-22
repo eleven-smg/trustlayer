@@ -87,3 +87,14 @@ stable-x86_64-pc-windows-gnu (rustc/cargo 1.100.1), soroban-sdk 29.0.1 (NOT 30.x
 network issue fixed by RUSTUP_TOOLCHAIN pinning per BUILD-RECIPE.md). The earlier
 "msvc link.exe not found / Rust limitation" statements were wrong and are retracted: wasm builds
 and testnet deploys work on this machine (see P1-T2 commit + deployments/testnet.json).
+## D-016 — stellar CLI Option<Address> args deliver None (workaround: TS SDK in P3)
+`stellar contract invoke` cannot pass a `Some(address)` to an `Option<Address>` contract arg:
+bare StrKey is rejected ("ensure proper JSON syntax"), and both JSON formats that parse
+(`{"Contract":"C..."}` and the JSON string `"C..."`) reach the contract as `None` (verified:
+`set_policy_contract` tx 44f7cf2d... confirmed successful on-chain, yet `get_config` still shows
+`policy_contract: null`; simulation of the same call succeeds and emits PolicyContractChanged).
+Impact is cosmetic for v0.2: the escrow `fund()` hook uses the shared `evaluate` function and the
+backend performs full policy enforcement (`record_spend`), so the stored link is informational.
+Plan: set it from the backend/orchestration scripts via `@stellar/stellar-sdk` (P3-T1/P3-T3),
+where Option args are native. Do not claim the on-chain link is set until a view call proves it.
+

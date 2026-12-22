@@ -90,3 +90,19 @@
 - .gitignore: test_snapshots/ (soroban testutils failure snapshots).
 - Disk cleanup: removed failed-link dll remnants (171 MB), incremental cache, unneeded host
   release build, stale wasm build dirs (~1.6 GB freed).
+
+## 2026-12-22/23 — P2-T4 (part 1) — v0.2 redeployed + initialized on testnet
+- Rebuilt wasm from fixed sources via scripts/build-wasm.ps1: escrow 20313 B, policy 13992 B.
+- Refunded deployer (friendbot, 13225 XLM balance) — earlier init failures were balance
+  exhaustion from fee-bumped v0.1 deploys, not a toolchain problem.
+- v0.2 policy deployed: CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5
+  (deploy tx c474a233..., init tx 29d8c429..., admin=deployer).
+- v0.2 escrow deployed: CCTJUJAV6IOXZS6U22E3NCLPLQH5JPV3YSSSXZQP72CRP5SEHGL3S6ML
+  (deploy tx 40a9221f..., init tx 01dbe82b..., admin=deployer).
+- get_config verified on-chain: admin set, job_count 0, windows 60..2592000.
+- set_policy_contract tx 44f7cf2d... confirmed successful, BUT stellar CLI Option<Address>
+  arg parsing delivered None for both tried JSON formats ({"Contract":...} and "..." string)
+  — stored policy link still null. Not a blocker: fund() hook uses shared evaluate; full
+  enforcement is backend-side. Will set via TS SDK in P3. (DECISIONS D-016.)
+- deployments/testnet.json created with all IDs + tx hashes + v0.1 history.
+- NEXT: P2-T4 part 2 — TUSD demo token contract + full lifecycle smoke to Released.
