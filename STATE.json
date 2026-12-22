@@ -1,10 +1,10 @@
 {
   "current_version": "v0.1",
   "current_phase": "P1",
-  "current_task": "P1-T1: repo skeleton, repo-local Rust toolchain (RUSTUP_HOME/CARGO_HOME=.toolchain), escrow+policy crates compile to wasm",
-  "last_commit": "7e19dc5",
+  "current_task": "P1-T2: Testnet accounts, TUSD SAC, first contract deploy",
+  "last_commit": "d20a4f5",
   "updated_at": "2026-12-22",
-  "test_status": "compiling",
-  "next_up": "P1-T1: repo skeleton, repo-local Rust toolchain (RUSTUP_HOME/CARGO_HOME=.toolchain), escrow+policy crates compile to wasm",
+  "test_status": "pending",
+  "next_up": "P1-T2: Testnet accounts, TUSD SAC, first contract deploy",
   "blockers": []
 }

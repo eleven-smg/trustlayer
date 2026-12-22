@@ -20,3 +20,9 @@ frontend/.vite/
 Thumbs.db
 *.log
 screenshots/tmp/
+
+# stray PowerShell module analysis cache created by cargo/tooling
+Microsoft/
+contracts/Microsoft/
+*.log
+tmp/
