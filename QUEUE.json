@@ -513,8 +513,8 @@
     }
   ],
   "current_version": "v0.1",
-  "current_phase": "P1",
-  "current_task": "P1-T2: Testnet accounts, TUSD SAC, first contract deploy (deploy script + WASM)",
+  "current_phase": "P3",
+  "current_task": "P3-T2: Receipt library - canonical JSON, hash, ed25519 sign/verify",
   "last_commit": "d20a4f5",
   "updated_at": "2026-12-22"
 }

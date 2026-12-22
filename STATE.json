@@ -1,10 +1,10 @@
 {
   "current_version": "v0.1",
-  "current_phase": "P1",
-  "current_task": "P1-T2: Testnet deploy - Rust toolchain linker limitation (see DECISIONS.md)",
+  "current_phase": "P3",
+  "current_task": "P3-T3: Backend API routes created (jobs, policies, x402) - now wiring into Hono server",
   "last_commit": "d20a4f5",
   "updated_at": "2026-12-22",
-  "test_status": "blocked_rust",
-  "next_up": "P1-T2: Testnet accounts + backend config (Rust deployment deferred; JS mock path selected)",
+  "test_status": "pending",
+  "next_up": "P3-T3: Refactor routes for Hono framework + test server",
   "blockers": []
 }
