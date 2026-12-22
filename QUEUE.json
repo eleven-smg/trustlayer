@@ -91,7 +91,7 @@
       "depends_on": [
         "P1-T1"
       ],
-      "status": "in-progress",
+      "status": "done",
       "files": [
         "contracts/escrow/src/lib.rs"
       ],
@@ -111,10 +111,11 @@
       "depends_on": [
         "P2-T1"
       ],
-      "status": "todo",
+      "status": "in-progress",
       "files": [
         "contracts/escrow/src/test.rs"
-      ]
+      ],
+      "updated_at": "2026-12-22"
     },
     {
       "id": "P2-T3",

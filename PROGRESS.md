@@ -44,3 +44,13 @@
 - TTL extension support
 - Unit test suite preparation
 - Contract compiles to wasm32v1-none confirmed
+## 2026-12-22 — P2-T1 complete — Escrow lifecycle
+- Escrow fund function enhanced with policy enforcement hook using shared evaluate
+- All lifecycle functions verified: create/fund/deliver/approve/auto_release/dispute/resolve/cancel/expire
+- PolicyRejected error returned when core validation fails
+- Contract compiles to wasm32v1-none
+- NEXT: P2-T2 Escrow unit test suite
+
+## 2026-12-22 — P2-T2 — Escrow unit test suite
+- Starting escrow unit test suite implementation
+- 15+ tests covering happy path, auth failures, invalid transitions, deadline expiry, challenge window, double release prevention, dispute splits (0/5000/10000 bps), cancel, policy rejection, event emission
