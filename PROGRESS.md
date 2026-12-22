@@ -106,3 +106,15 @@
   enforcement is backend-side. Will set via TS SDK in P3. (DECISIONS D-016.)
 - deployments/testnet.json created with all IDs + tx hashes + v0.1 history.
 - NEXT: P2-T4 part 2 — TUSD demo token contract + full lifecycle smoke to Released.
+
+## 2026-12-23 — P2-T4 DONE — TUSD token + full on-chain smoke to Released
+- New crate contracts/token ("Test USDC (TUSD)", 7 decimals): standard TokenInterface
+  (balance/transfer/approve/allowance/transfer_from/burn/burn_from/decimals/name/symbol)
+  + init + demo faucet (recipient-auth, capped). Added to workspace + build-wasm.ps1.
+- Token deployed: CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC
+  (deploy tx dfe862ce..., init tx 9c1dee61...); wasm 8169 B.
+- Faucet minted 100 TUSD to buyer (tx ad36a594...); balance verified on-chain.
+- SMOKE PASSED — full lifecycle, all steps real confirmed testnet txs:
+  create_job 6ba5120d... -> fund b6b0b062... -> deliver 33f56a5a... -> approve 13b7fba...
+  Verified via get_job: state=3 (Released), seller TUSD balance=10000 (paid from escrow).
+- P2 complete: 7/24 tasks done. NEXT: P3-T1 backend scaffold.

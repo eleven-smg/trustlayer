@@ -1,11 +1,11 @@
 {
   "current_version": "v0.1",
-  "current_phase": "P2",
-  "current_task": "P2-T4: v0.2 deployed+initialized; smoke job pending TUSD token",
-  "last_commit": "00b6753",
+  "current_phase": "P3",
+  "current_task": "P3-T1: Backend scaffold (config, DB, RPC client, signers)",
+  "last_commit": "584c383",
   "updated_at": "2026-12-23",
-  "test_status": "46_tests_green (29 escrow + 17 policy)",
-  "next_up": "P2-T4 smoke: TUSD demo token contract + full lifecycle on testnet",
+  "test_status": "46_tests_green + testnet smoke passed (job 1 Released)",
+  "next_up": "P3-T2: Receipt library (canonical JSON, hash, ed25519)",
   "blockers": [],
   "contract_ids": {
     "policy": "CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5",
@@ -18,5 +18,6 @@
     "escrow_init": "01dbe82bc25282884a4b43cd2c09ed945584b0a1450586f4ea4062433c424daf",
     "escrow_set_policy_contract": "44f7cf2df608b965fa40e44acd520fa73dfac047231b8f62eddbb429bc8cec31"
   },
-  "version": "v0.2"
+  "version": "v0.3",
+  "token_contract": "CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC"
 }

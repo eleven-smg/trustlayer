@@ -1,0 +1,17 @@
+[package]
+name = "trustlayer-token"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# rlib on host (D-013): wasm built via scripts/build-wasm.ps1 with
+# --crate-type=cdylib, which overrides this manifest value.
+crate-type = ["rlib"]
+
+[dependencies]
+soroban-sdk = "29.0.1"
+
+[dev-dependencies]
+soroban-sdk = { version = "29.0.1", features = ["testutils"] }

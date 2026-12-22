@@ -156,7 +156,7 @@
         "P2-T2",
         "P2-T3"
       ],
-      "status": "in-progress",
+      "status": "done",
       "files": [
         "deployments/testnet.json",
         "scripts/smoke-contracts.ts"
@@ -519,8 +519,8 @@
     }
   ],
   "current_version": "v0.1",
-  "current_phase": "P1",
-  "current_task": "P2-T4: smoke job (TUSD token + full lifecycle)",
+  "current_phase": "P3",
+  "current_task": "P3-T1: Backend scaffold",
   "last_commit": "d20a4f5",
   "updated_at": "2026-12-23"
 }

@@ -1,5 +1,5 @@
 [workspace]
-members = ["escrow", "policy"]
+members = ["escrow", "policy", "token"]
 resolver = "2"
 
 [workspace.package]

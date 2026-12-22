@@ -28,6 +28,18 @@ No real funds; testnet-only keys. Full details: `deployments/testnet.json`.
 | --- | --- | --- | --- |
 | policy | `CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5` | `c474a2332671cca104294ca15bcbdd0e773b2aa9f72bf81d81dac976c3de77ae` | `29d8c4293a951818fb9caf800a1682ff5f9d3d8c659f0bd75ce8f40d92eaf704` |
 | escrow | `CCTJUJAV6IOXZS6U22E3NCLPLQH5JPV3YSSSXZQP72CRP5SEHGL3S6ML` | `40a9221fd48d1c82b457c5dc34acd788af5681327083f7eeb6a04fc655097015` | `01dbe82bc25282884a4b43cd2c09ed945584b0a1450586f4ea4062433c424daf` |
+| token (Test USDC (TUSD)) | `CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC` | `dfe862ceccb9963b1ebb13212214eb1d5b3f964df2b89bfe1adcd7705d7a476f` | `9c1dee61e9d3ead1599f0bc1b3dc32a0eff3e9c4fb08bc89841eca4509d80d42` |
+
+**On-chain smoke (P2-T4, 2026-12-23): PASSED.** Full lifecycle with real token transfer,
+verified via `get_job` (state=3 Released) and token `balance` (seller paid):
+
+| Step | Tx hash |
+| --- | --- |
+| faucet mint 100 TUSD → buyer | `ad36a5943ba80c223b6ba307d9c45112d4d7d70716829d8bcd36965886212172` |
+| create_job (job 1, 0.001 TUSD) | `6ba5120d003570e50a9c5233c9af42d180b287aa18ef955c41d33147ad61e497` |
+| fund (buyer → escrow) | `b6b0b06224fec2a738ebcfe4e2f27c97f3b14913b310f296166f23a5737bd5aa` |
+| deliver (seller, hashes on-chain) | `33f56a5a7ab6ceac85c93a9439797f485d132eaaaf289b6bf1076b0b6fc8ef1f` |
+| approve (escrow → seller, Released) | `13b7fbabe2250acea7df3c2574248f36877811a131d9813c8d9df670308acbf0` |
 
 Escrow admin = deployer `GCMBOEBM7WJBRMNZ6WXRGHMGYGDWPUW2OO7JPW53MVWMRUAWAH5YIILJ`; verified via
 `get_config` view on-chain. A `set_policy_contract` tx (`44f7cf2df608b965fa40e44acd520fa73dfac047231b8f62eddbb429bc8cec31`)
@@ -40,8 +52,8 @@ on it (shared `evaluate`; full enforcement is backend-side). It will be set via 
 escrow `CBWDXQVSUYANWTMPUWMI3XEIKXYY2BZUO65DADQMHATG6I4ACYNQ53UX`
 (tx `c6da73e11c43ba9533ad057d6b86eb14bf8ed93fa62cb60805d64244f1bd4f9a`).
 
-Pending for full on-chain smoke (P2-T4): a "Test USDC (TUSD)" demo token contract (the fund step
-transfers tokens), then create → fund → deliver → approve → Released with recorded tx hashes.
+The "Test USDC (TUSD)" demo token (7 decimals, faucet mint, clearly labeled, never official USDC)
+is deployed and used by the smoke above.
 
 ## Judging map
 

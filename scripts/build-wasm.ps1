@@ -32,7 +32,7 @@ $env:SOROBAN_SDK_BUILD_SYSTEM_SUPPORTS_SPEC_SHAKING_V2 = '1'
 $env:STELLAR_CLI_VERSION = '30.1.0'
 
 $startTime = Get-Date
-$crates = @('escrow', 'policy')
+$crates = @('escrow', 'policy', 'token')
 
 foreach ($crate in $crates) {
     Write-Host "==> cargo rustc (cdylib, wasm32v1-none, release): trustlayer-$crate"
