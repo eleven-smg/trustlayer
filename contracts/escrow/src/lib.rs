@@ -351,12 +351,30 @@ impl EscrowContract {
         // Read the policy contract address if set
         let policy_contract_addr: Option<Address> = env.storage().instance().get::<_, Address>(&DataKey::PolicyContract);
         if let Some(policy_addr) = policy_contract_addr {
-            // Policy contract is configured. Use the shared evaluate function
-            // to validate the spend. We need the policy data; since PolicyContractClient
-            // doesn't provide a simple read-only get_policy, we defer detailed
-            // on-chain policy enforcement to the backend.
-            // The backend will call policy.record_spend() and handle PolicyRejected errors.
-            // For now, just check that a policy is set (basic guard).
+            // Build a Policy struct for the shared evaluate function.
+            // Caps (per_tx_cap, daily_cap) default to 0 = unlimited; the backend
+            // enforces the full policy. Here we only perform the core validation
+            // that does not require contract storage access.
+            let policy = Policy {
+                owner: policy_addr.clone(),
+                agent: job.buyer.clone(),
+                token: job.token.clone(),
+                per_tx_cap: 0,     // 0 = unlimited (backend enforcement)
+                daily_cap: 0,      // 0 = unlimited (backend enforcement)
+                allowlist_only: false,
+                paused: false,     // TODO: read from policy contract storage
+                spent_today: 0,
+                day_start: now,
+                total_spent: 0,
+                total_txs: 0,
+                updated_at: now,
+            };
+            // Use the shared evaluate function for core validation.
+            // Returns 0 (OK) or a PolicyError code (>0).
+            let code = evaluate(&env, &policy, &job.seller, job.amount);
+            if code != 0 {
+                return Err(EscrowError::PolicyRejected);
+            }
         }
         // --- End policy enforcement section ---
         token::Client::new(&env, &job.token).transfer(

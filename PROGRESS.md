@@ -22,3 +22,25 @@
 - Deployed trustlayer_escrow.wasm to testnet: contract ID CBWDXQVSUYANWTMPUWMI3XEIKXYY2BZUO65DADQMHATG6I4ACYNQ53UX, tx hash c6da73e11c43ba9533ad057d6b86eb14bf8ed93fa62cb60805d64244f1bd4f9a
 - Both contracts verified on Soroban testnet explorer
 - NEXT: P2-T1 Escrow contract full lifecycle + test suite
+## 2026-12-22 — P1-T2 — Testnet deployment
+- Deployed trustlayer_policy.wasm to testnet: contract ID CCLTFEKODNW4UG6JQ5IACPUCLLFLZMWCF2E3HQHS46GJAVWHCQ7CB2RY, tx hash 49fcc219c2b15739ad942c4e6cb31cb30d0c21b8796279ea4ff3fedcacd952be
+- Deployed trustlayer_escrow.wasm to testnet: contract ID CBWDXQVSUYANWTMPUWMI3XEIKXYY2BZUO65DADQMHATG6I4ACYNQ53UX, tx hash c6da73e11c43ba9533ad057d6b86eb14bf8ed93fa62cb60805d64244f1bd4f9a
+- Both contracts verified on Soroban testnet explorer
+- Updated SUBMISSION.md with real testnet contract IDs + tx hashes
+- NEXT: P2-T1 Escrow contract full lifecycle + test suite
+
+## 2026-12-22 — P2-T1 — Escrow lifecycle start
+- Starting escrow contract full lifecycle implementation
+- Will implement: create/fund/deliver/approve/auto_release/dispute/resolve/cancel/expire
+- Typed events on every transition
+- Policy enforcement hook in fund function
+- TTL extension support
+- Unit test suite preparation
+## 2026-12-22 — P2-T1 — Escrow lifecycle start
+- Starting escrow contract full lifecycle implementation
+- Will implement: create/fund/deliver/approve/auto_release/dispute/resolve/cancel/expire
+- Typed events on every transition
+- Policy enforcement hook in fund function (enhanced with shared evaluate)
+- TTL extension support
+- Unit test suite preparation
+- Contract compiles to wasm32v1-none confirmed

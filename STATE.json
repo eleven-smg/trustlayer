@@ -1,11 +1,11 @@
 {
   "current_version": "v0.1",
-  "current_phase": "P1",
-  "current_task": "P1-T2 complete: Contracts deployed to testnet",
+  "current_phase": "P2",
+  "current_task": "P2-T1: Escrow contract full lifecycle + test suite",
   "last_commit": "d20a4f5",
   "updated_at": "2026-12-22",
-  "test_status": "testnet_deployed",
-  "next_up": "P2-T1: Escrow contract full lifecycle + test suite",
+  "test_status": "complete_wasm_built",
+  "next_up": "P2-T2: Escrow unit test suite",
   "blockers": [],
   "contract_ids": {
     "policy": "CCLTFEKODNW4UG6JQ5IACPUCLLFLZMWCF2E3HQHS46GJAVWHCQ7CB2RY",
