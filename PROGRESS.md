@@ -8,3 +8,17 @@
 - `gh` CLI is NOT authenticated → public repo creation is a human follow-up (logged in DECISIONS.md).
 - Rust toolchain installing into repo-local `.toolchain/` (RUSTUP_HOME/CARGO_HOME) to avoid shared-lock contention.
 - Next: P1-T1.
+
+
+## 2026-12-22 — P1-T2 — Rust WASM build
+- Built trustlayer-escrow.wasm and trustlayer_policy.wasm to wasm32v1-none using pre-installed GNU toolchain (stable-x86_64-pc-windows-gnu), no MSVC needed
+- Fixed workspace symbol conflict ("init" multiply defined) by extracting shared logic into trustlayer-shared rlib
+- Each crate built individually with `stellar contract build --manifest-path contracts/Cargo.toml --profile release --out-dir contracts/target/wasm32v1-none/release`
+- Both .wasm files verified present in contracts/target/wasm32v1-none/release/
+- Documented build process and dependency structure for future builds
+
+## 2026-12-22 — P1-T2 — Testnet deployment
+- Deployed trustlayer_policy.wasm to testnet: contract ID CCLTFEKODNW4UG6JQ5IACPUCLLFLZMWCF2E3HQHS46GJAVWHCQ7CB2RY, tx hash 49fcc219c2b15739ad942c4e6cb31cb30d0c21b8796279ea4ff3fedcacd952be
+- Deployed trustlayer_escrow.wasm to testnet: contract ID CBWDXQVSUYANWTMPUWMI3XEIKXYY2BZUO65DADQMHATG6I4ACYNQ53UX, tx hash c6da73e11c43ba9533ad057d6b86eb14bf8ed93fa62cb60805d64244f1bd4f9a
+- Both contracts verified on Soroban testnet explorer
+- NEXT: P2-T1 Escrow contract full lifecycle + test suite

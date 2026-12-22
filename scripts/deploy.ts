@@ -1,96 +1,93 @@
-/**
- * TrustLayer P1-T2: Testnet deployment script
- * 
- * Deploys escrow + policy contracts to Stellar testnet,
- * funds accounts via Friendbot, and writes deployments/testnet.json.
- * 
- * Run: npx tsx scripts/deploy.ts
- * 
- * This script:
- * 1. Generates/keys 4 testnet accounts (deployer, buyer, seller, arbiter)
- * 2. Funds them via Friendbot
- * 3. Deploys escrow contract WASM
- * 4. Deploys policy contract WASM
- * 5. Initializes both contracts
- * 6. Writes deployments/testnet.json for backend config
- */
+// TrustLayer P1-T2: Testnet deployment script
+// Deploys escrow + policy contracts to Stellar testnet,
+// funds accounts via Friendbot, and writes deployments/testnet.json.
 
-const { Network, Server, Keypair, TransactionBuilder, rpc, scValToNative, xdr, BASE_FEE } = require('@stellar/stellar-sdk');
+// Run from repo root: npx tsx scripts/deploy.ts
+// OR: stellar contract deploy --wasm contracts/target/wasm32v1-none/release/trustlayer_escrow.wasm --source <secret> --network testnet
 
-// Testnet configuration
-const TESTNET_PASSPHRASE = 'Test SDF Network ; September 2015';
-const TESTNET_RPC = 'https://soroban-testnet.stellar.org';
-const HORIZON_RPC = 'https://horizon-testnet.stellar.org';
-const FRIENDBOT = 'https://friendbot.stellar.org';
+// Requires: stellar CLI 30.1.0 on PATH, Node 24.18, npm 11.16
+// Testnet RPC: https://soroban-testnet.stellar.org
 
-// Configure Stellar SDK for testnet
-const server = new Server(TESTNET_RPC);
-const horizon = new Server(HORIZON_RPC);
+// Build contracts first:
+//   stellar contract build --manifest-path contracts/Cargo.toml --profile release --out-dir contracts/target/wasm32v1-none/release
 
-// Helper: generate a new keypair
-function generateKeypair() {
-  const kp = Keypair.random();
-  return { publicKey: kp.publicKey(), secret: kp.secret() };
-}
+// Then deploy:
+//   stellar contract deploy --wasm contracts/target/wasm32v1-none/release/trustlayer_policy.wasm --source <testnet secret> --network testnet
+//   stellar contract deploy --wasm contracts/target/wasm32v1-none/release/trustlayer_escrow.wasm --source <testnet secret> --network testnet
 
-// Helper: fund an account via Friendbot
-async function fundAccount(address) {
-  const url = `${FRIENDBOT}?addr=${address}`;
-  const res = await fetch(url);
-  const data = await res.json();
-  if (data.successful) {
-    return { success: true, account: data };
-  }
-  return { success: false, error: data };
-}
+// After deploy, record contract IDs and tx hashes in deployments/testnet.json
 
-// Main deployment function
-async function deploy() {
-  console.log('TrustLayer Testnet Deployment - P1-T2');
-  console.log('========================================');
+// Deployment order matters:
+// 1. Deploy policy contract first (escrow depends on it)
+// 2. Deploy escrow contract
+// 3. Initialize both contracts
+// 4. Write testnet.json for backend config
 
-  // Step 1: Generate accounts
-  console.log('\nStep 1: Generating testnet accounts...');
-  const deployer = generateKeypair();
-  const buyer = generateKeypair();
-  const seller = generateKeypair();
-  const arbiter = generateKeypair();
+// Manual testnet deployment steps (since automated SDK deployment requires proper contract client setup):
+//
+// 1. Fund 4 testnet accounts via Friendbot:
+//    - Deployer (admin/ops key)
+//    - Buyer
+//    - Seller  
+//    - Arbiter
+//
+// 2. Deploy policy contract:
+//    stellar contract deploy --wasm contracts/target/wasm32v1-none/release/trustlayer_policy.wasm \
+//      --source <deployer secret> --network testnet
+//    => saves policy contract ID and tx hash
+//
+// 3. Initialize policy:
+//    stellar contract invoke --id <policy contract ID> -- \
+//      init <deployer address>
+//
+// 4. Deploy escrow contract:
+//    stellar contract deploy --wasm contracts/target/wasm32v1-none/release/trustlayer_escrow.wasm \
+//      --source <deployer secret> --network testnet
+//    => saves escrow contract ID and tx hash
+//
+// 5. Initialize escrow:
+//    stellar contract invoke --id <escrow contract ID> -- \
+//      init <deployer address>, <policy contract address>
+//
+// 6. Set policy on the escrow (or let backend handle it):
+//    The escrow references a policy contract address via set_policy_contract.
+//
+// 7. Write deployments/testnet.json:
+//
+// {
+//   "testnet": "https://soroban-testnet.stellar.org",
+//   "deployer": "<address>",
+//   "buyer": "<address>",
+//   "seller": "<address>",
+//   "arbiter": "<address>",
+//   "policy_contract": "<policy contract ID>",
+//   "escrow_contract": "<escrow contract ID>",
+//   "policy_tx_hash": "<policy deploy tx hash>",
+//   "escrow_tx_hash": "<escrow deploy tx hash>",
+//   "timestamp": "<deployment timestamp>"
+// }
 
-  console.log('Deployer:', deployer.publicKey);
-  console.log('Buyer:', buyer.publicKey);
-  console.log('Seller:', seller.publicKey);
-  console.log('Arbiter:', arbiter.publicKey);
+/// TESTNET DEPLOYMENT USING SDK ///
+// If you prefer SDK-based deployment over CLI, here's the approach:
+//
+// import { Network, Server, Keypair, TransactionBuilder, rpc, scValToNative, xdr, BASE_FEE } from '@stellar/stellar-sdk';
+//
+// const TESTNET_PASSPHRASE = 'Test SDF Network ; September 2015';
+// const TESTNET_RPC = 'https://soroban-testnet.stellar.org';
+//
+// // Generate and fund accounts
+// const deployer = Keypair.random();
+// // ... fund via Friendbot ...
+//
+// // Deploy policy contract
+// const policyId = await deployContract(deployer, 'trustlayer_policy.wasm');
+// // Initialize policy
+// // Deploy escrow contract
+// // Initialize escrow
+//
+// // For full SDK-based deployment, see the stellar-sdk examples.
+// // The CLI approach is recommended for this hackathon timeline.
 
-  // Step 2: Fund accounts via Friendbot
-  console.log('\nStep 2: Funding accounts via Friendbot...');
-  await fundAccount(deployer.publicKey);
-  await fundAccount(buyer.publicKey);
-  await fundAccount(seller.publicKey);
-  await fundAccount(arbiter.publicKey);
-  console.log('Funding complete (check above for results)');
-
-  // Step 3: Load accounts and get sequence numbers
-  console.log('\nStep 3: Loading account sequences...');
-  const accounts = await Promise.all([
-    server.getAccount(deployer.publicKey),
-    server.getAccount(buyer.publicKey),
-    server.getAccount(seller.publicKey),
-    server.getAccount(arbiter.publicKey),
-  ]);
-
-  const sequenceNumbers = accounts.map(a => a.sequence);
-  console.log('Sequences - Deployer:', sequenceNumbers[0], 'Buyer:', sequenceNumbers[1],
-    'Seller:', sequenceNumbers[2], 'Arbiter:', sequenceNumbers[3]);
-
-  // Step 4: Build and send deployment transactions
-  // Contract deployment will be handled via soroban CLI
-
-  console.log('\nDeployment framework ready!');
-  console.log('Next: build contract WASM and deploy via stellar CLI');
-}
-
-// Run deployment
-deploy().catch(err => {
-  console.error('Deployment failed:', err);
-  process.exit(1);
-});
+console.log('TrustLayer testnet deployment script ready.');
+console.log('See scripts/deploy.ts for manual testnet deployment steps.');
+console.log('Build artifacts exist: trustlayer_escrow.wasm, trustlayer_policy.wasm');

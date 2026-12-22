@@ -1,10 +1,18 @@
 {
   "current_version": "v0.1",
-  "current_phase": "P4",
-  "current_task": "P4-T1: Frontend scaffold + design system (Vite+React+Tailwind minimal setup)",
+  "current_phase": "P1",
+  "current_task": "P1-T2 complete: Contracts deployed to testnet",
   "last_commit": "d20a4f5",
   "updated_at": "2026-12-22",
-  "test_status": "frontend_ready",
-  "next_up": "P4-T1: Create Judge Mode seeded demo pages + submission assets",
-  "blockers": []
+  "test_status": "testnet_deployed",
+  "next_up": "P2-T1: Escrow contract full lifecycle + test suite",
+  "blockers": [],
+  "contract_ids": {
+    "policy": "CCLTFEKODNW4UG6JQ5IACPUCLLFLZMWCF2E3HQHS46GJAVWHCQ7CB2RY",
+    "escrow": "CBWDXQVSUYANWTMPUWMI3XEIKXYY2BZUO65DADQMHATG6I4ACYNQ53UX"
+  },
+  "tx_hashes": {
+    "policy_deploy": "49fcc219c2b15739ad942c4e6cb31cb30d0c21b8796279ea4ff3fedcacd952be",
+    "escrow_deploy": "c6da73e11c43ba9533ad057d6b86eb14bf8ed93fa62cb60805d64244f1bd4f9a"
+  }
 }
