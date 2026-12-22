@@ -26,3 +26,5 @@ Microsoft/
 contracts/Microsoft/
 *.log
 tmp/
+
+cargo-check2.txt

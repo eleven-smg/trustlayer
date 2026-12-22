@@ -514,7 +514,7 @@
   ],
   "current_version": "v0.1",
   "current_phase": "P1",
-  "current_task": "P1-T2: Testnet accounts, TUSD SAC, first contract deploy",
+  "current_task": "P1-T2: Testnet accounts, TUSD SAC, first contract deploy (deploy script + WASM)",
   "last_commit": "d20a4f5",
   "updated_at": "2026-12-22"
 }
