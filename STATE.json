@@ -3,7 +3,7 @@
   "current_phase": "P3",
   "current_task": "P3-T1: Backend scaffold (config, DB, RPC client, signers)",
   "last_commit": "19a9e06",
-  "updated_at": "2026-12-23T01:45:00Z",
+  "updated_at": "2026-12-23T02:18:00Z",
   "test_status": "46_tests_green + testnet smoke passed (job 1 Released); P3-T1 scaffold in progress (tests pending)",
   "next_up": "P3-T2: Receipt library (canonical JSON, hash, ed25519)",
   "blockers": [],
