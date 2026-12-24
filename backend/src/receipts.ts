@@ -113,7 +113,7 @@ export function buildReceiptBody(input: {
 /** Sign a receipt body with the seller's Stellar keypair. */
 export function signReceipt(body: ReceiptBody, sellerKeypair: Keypair): SignedReceipt {
   const canonical = canonicalReceipt(body);
-  const signature = sellerKeypair.sign(Buffer.from(canonical, 'utf8')).toString('base64');
+  const signature = Buffer.from(sellerKeypair.sign(Buffer.from(canonical, 'utf8'))).toString('base64');
   return { ...body, signature, signer: sellerKeypair.publicKey() };
 }
 
@@ -361,7 +361,7 @@ export interface SignedX402Receipt extends X402ReceiptBody {
 
 export function signX402Receipt(body: X402ReceiptBody, sellerKeypair: Keypair): SignedX402Receipt {
   const canonical = canonicalX402Receipt(body);
-  const signature = sellerKeypair.sign(Buffer.from(canonical, 'utf8')).toString('base64');
+  const signature = Buffer.from(sellerKeypair.sign(Buffer.from(canonical, 'utf8'))).toString('base64');
   return { ...body, signature, signer: sellerKeypair.publicKey() };
 }
 
