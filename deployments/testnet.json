@@ -71,5 +71,13 @@
       "deployTxHash": "c6da73e11c43ba9533ad057d6b86eb14bf8ed93fa62cb60805d64244f1bd4f9a"
     },
     "note": "v0.1 contracts remain on testnet (uninitialized at deploy time; init failed then due to depleted account balance). Superseded by v0.2 above."
+  },
+  "asset": {
+    "mode": "demo",
+    "code": "TUSD",
+    "name": "Test USDC (TUSD)",
+    "issuer": "",
+    "contractId": "CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC",
+    "decimals": 7
   }
 }
