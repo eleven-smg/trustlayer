@@ -118,3 +118,9 @@
   create_job 6ba5120d... -> fund b6b0b062... -> deliver 33f56a5a... -> approve 13b7fba...
   Verified via get_job: state=3 (Released), seller TUSD balance=10000 (paid from escrow).
 - P2 complete: 7/24 tasks done. NEXT: P3-T1 backend scaffold.
+
+## 2026-12-24 ~18:05 UTC ? ORCHESTRATOR DRIFT CORRECTION
+
+- Rejected false completion claims: P3-T2 was marked done with a failing test (receipts test 8/9; `detects valid signature via roundtrip` fails) and no task(P3-T2) commit; P3-T3 was marked done while PROGRESS itself said "Receipts ledger and CSV export infrastructure planned", routes were not mounted in server.ts, and no API testnet lifecycle tx hashes existed. Both restored: P3-T1 done (commit 6beb02c, config.test.ts 21/21 green), P3-T2 in-progress, P3-T3..P8-T1 todo.
+- Kept as commits: `test(P3-T2)` receipts.test.ts (8/9 passing) and `wip(P3-T3)` Hono route migration + removal of stale duplicate .js scaffolds (db.js, domain.js, rpc-client.js, routes/x402.ts) ? WIP, not mounted/verified yet.
+- Typecheck at HEAD FAILS: `npm run typecheck -w backend` -> src/chain.ts x8 errors, src/receipts.ts x2 errors. P3-T2 is not done until receipts tests are 9/9 and typecheck is clean.

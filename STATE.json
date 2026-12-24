@@ -1,11 +1,11 @@
 {
   "current_version": "v0.2",
   "current_phase": "P3",
-  "current_task": "P3-T1: Backend scaffold (config, DB, RPC client, signers)",
-  "last_commit": "19a9e06",
-  "updated_at": "2026-12-23T02:22:00Z",
-  "test_status": "46_tests_green + testnet smoke passed (job 1 Released); P3-T1 scaffold in progress (tests pending)",
-  "next_up": "Finish P3-T1 acceptance (real TypeScript config test + health/db/rpc verification), then P3-T2 receipt library tests, then P3-T3..P8-T1 in QUEUE order",
+  "current_task": "P3-T2: Receipt library: canonical JSON, hash, ed25519 sign/verify + tests",
+  "last_commit": "39403b0",
+  "updated_at": "2026-12-24T17:59:26Z",
+  "test_status": "config tests 21/21 green (P3-T1 done, commit 6beb02c); receipts tests 8/9 (1 failing ed25519 valid-signature roundtrip); npm run typecheck -w backend fails with 9 errors (chain.ts x8, receipts.ts x2); routes WIP not mounted in server.ts",
+  "next_up": "Finish P3-T2: fix the failing valid-signature roundtrip test (and receipts.ts/chain.ts typecheck errors) until npx tsx --test test/receipts.test.ts is 9/9 and typecheck is clean; then P3-T3 (mount Hono jobs/policies routes in server.ts, indexer + receipts ledger + CSV export, prove real testnet lifecycle via API), then P3-T4..P8-T1 in QUEUE order",
   "blockers": [],
   "contract_ids": {
     "policy": "CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5",

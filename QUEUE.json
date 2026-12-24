@@ -178,7 +178,7 @@
       "depends_on": [
         "P2-T4"
       ],
-      "status": "in-progress",
+      "status": "done",
       "files": [
         "backend/src/",
         "backend/package.json"
@@ -199,7 +199,7 @@
       "depends_on": [
         "P3-T1"
       ],
-      "status": "todo",
+      "status": "in-progress",
       "files": [
         "backend/src/receipts.ts",
         "backend/test/receipts.test.ts"
