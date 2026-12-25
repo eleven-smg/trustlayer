@@ -433,9 +433,8 @@ export class SorobanChain implements ChainPort {
           const result = txRes.resultMetaXdr
             ? (() => {
                 try {
-                  const meta = xdr.TransactionMeta.fromXDR(txRes.resultMetaXdr, 'base64');
-                  const v3 = meta.v3();
-                  const sorobanMeta = v3.sorobanMeta();
+                  const meta = xdr.TransactionMeta.fromXDR(String(txRes.resultMetaXdr), 'base64');
+                  const sorobanMeta = (meta as any).sorobanMeta();
                   if (!sorobanMeta) return null;
                   const retval = sorobanMeta.returnValue();
                   return retval ? scValToNative(retval) : null;
@@ -628,12 +627,12 @@ export class SorobanChain implements ChainPort {
       const tx = this.extractTransaction(envelope);
       if (tx) {
         sourceAccount = this.extractSource(tx);
-        const ops = tx.operations();
+        const ops = tx.operations;
         for (const op of ops) {
-          const body = op.body();
-          if (body.switch().name !== 'invokeHostFunction') continue;
-          const hf = body.invokeHostFunctionOp().hostFunction();
-          if (hf.switch().name !== 'hostFunctionTypeInvokeContract') continue;
+          const body = op.body;
+          if (body.type !== 'invokeHostFunction') continue;
+          const hf = (body.invokeHostFunctionOp as any).hostFunction;
+          if ((hf as any).switch().name !== 'hostFunctionTypeInvokeContract') continue;
           const ic = hf.invokeContract();
           const contractId = Address.fromScAddress(ic.contractAddress()).toString();
           const fnName = ic.functionName().toString();
@@ -656,22 +655,22 @@ export class SorobanChain implements ChainPort {
   }
 
   private extractTransaction(envelope: xdr.TransactionEnvelope): xdr.Transaction | null {
-    const kind = envelope.switch().name;
-    if (kind === 'envelopeTypeTx') return envelope.v1().tx();
-    if (kind === 'envelopeTypeTxFeeBump') return envelope.feeBump().tx().innerTx().v1().tx();
-    if (kind === 'envelopeTypeTxV0') return envelope.v0().tx();
+    const kind = (envelope as any).switch().name;
+    if (kind === 'envelopeTypeTx') return (envelope as any).v1().tx();
+    if (kind === 'envelopeTypeTxFeeBump') return (envelope as any).feeBump().tx().innerTx().v1().tx();
+    if (kind === 'envelopeTypeTxV0') return (envelope as any).v0().tx();
     return null;
   }
 
   private extractSource(tx: xdr.Transaction): string | null {
     try {
-      const src = tx.sourceAccount();
-      const sw = src.switch().name;
+      const src = (tx as any).sourceAccount();
+      const sw = (src as any).switch().name;
       if (sw === 'keyTypeEd25519') {
-        return Address.account(src.ed25519()).toString();
+        return Address.account((src as any).ed25519()).toString();
       }
       if (sw === 'keyTypeMuxedEd25519') {
-        return Address.account(src.med25519().ed25519()).toString();
+        return Address.account((src as any).med25519().ed25519()).toString();
       }
     } catch {
       // fall through
