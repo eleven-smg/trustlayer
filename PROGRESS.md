@@ -147,3 +147,10 @@
 
 - Orchestrator re-ran `npx tsx --test test/receipts.test.ts`: 9/9 pass (the roundtrip test is unchanged and now passes with the real fix `Buffer.from(sellerKeypair.sign(...)).toString("base64")` in signReceipt + signX402Receipt, commit d3e83d6). `config.test.ts` remains 21/21. P3-T2 accepted (9/24 done).
 - Still failing: `npm run typecheck -w backend` -> 8 errors in src/chain.ts (lines 436, 437, 631, 659-662, 668). P3-T3 is now todo and starts with fixing those; no P3-T3 work is committed yet.
+
+
+## 2026-12-25 ? P3-T3 IN PROGRESS ? blocker cleared (chain.ts typecheck)
+
+- `ea9957c` fix(P3): fixed the 8 TypeScript errors in `backend/src/chain.ts` (verified: `npx tsc -p tsconfig.json --noEmit` in `backend/` exits 0; backend tests exit 0).
+- Router mount attempt in `backend/src/server.ts` used `require(...)` in an ES module and **broke server boot** (`ReferenceError: require is not defined in ES module scope`, verified by orchestrator boot test). Reverted; still to do: mount `routes/jobs.ts` + `routes/policies.ts` with ESM imports, verify `/api/jobs` + `/api/policies` respond, and reconcile nested paths (`router.post('/jobs')` under `/api/jobs`).
+- Remaining for P3-T3: ESM router mount + boot proof, persisted event indexer, receipts ledger, CSV export with tests, full lifecycle via HTTP API on testnet with real tx hashes.

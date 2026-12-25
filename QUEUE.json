@@ -221,7 +221,7 @@
         "P3-T1",
         "P3-T2"
       ],
-      "status": "todo",
+      "status": "in-progress",
       "files": [
         "backend/src/routes/jobs.ts",
         "backend/src/indexer.ts",
