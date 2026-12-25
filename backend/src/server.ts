@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { serve } from '@hono/node-server';
 
 import { loadConfig } from './config.js';
 
@@ -34,15 +35,13 @@ app.get('/api/x402/data', (c) => {
   return c.json({ challenge });
 });
 
-// Jobs routes placeholder - will be integrated with actual chain client
-app.get('/api/jobs', (c) => {
-  return c.json({ jobs: [] });
-});
+// Jobs routes
+import jobsRouter from './routes/jobs.js';
+app.route('/api', jobsRouter);
 
-// Policies routes placeholder
-app.get('/api/policies', (c) => {
-  return c.json({ policies: [] });
-});
+// Policies routes
+import policiesRouter from './routes/policies.js';
+app.route('/api', policiesRouter);
 
 // x402 routes
 app.get('/api/x402/challenge', (c) => {
@@ -68,6 +67,8 @@ console.log(`Network: ${config.network}`);
 console.log(`Asset mode: ${config.assetMode}`);
 console.log(`Escrow: ${config.escrowId || 'not deployed'}`);
 console.log(`Policy: ${config.policyId || 'not deployed'}`);
+
+const server = serve({ fetch: app.fetch, port: PORT, hostname: config.host });
 
 export default {
   port: PORT,

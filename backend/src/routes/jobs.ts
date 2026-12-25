@@ -301,4 +301,42 @@ router.get('/jobs/:id/timeline', (c) => {
   });
 });
 
+// CSV export endpoint
+router.get('/jobs/:id/receipts.csv', (c) => {
+  const id = parseInt(c.req.param('id'), 10);
+  const job = store.getJob(id);
+  if (!job) {
+    return c.json({ error: 'Job not found' }, 404);
+  }
+  const events = store.listJobEvents(id);
+  
+  // CSV header
+  const headers = ['jobId', 'kind', 'ledger', 'txHash', 'at', 'data'];
+  const rows = [headers];
+  
+  // CSV rows
+  for (const event of events) {
+    const dataStr = JSON.stringify(event.data).replace(/"/, '""'); // escape quotes
+    const row = [
+      String(event.jobId),
+      String(event.kind),
+      String(event.ledger),
+      String(event.txHash),
+      String(event.at),
+      dataStr
+    ];
+    rows.push(row);
+  }
+  
+  // Generate CSV content
+  const csvContent = rows.map(row => row.map(cell => cell.replace(/\n/g, ' ')).join(',')).join('\n');
+  
+  return c.body(csvContent, {
+    headers: {
+      'Content-Disposition': `attachment; filename="job-${id}-receipts.csv"`,
+      'Content-Type': 'text/csv',
+    },
+  });
+});
+
 export default router;
