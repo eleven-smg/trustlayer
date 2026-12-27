@@ -1,342 +1,707 @@
 import { Hono } from 'hono';
-import { SorobanChain } from '../chain.js';
-import { Store } from '../db.js';
-import { Keypair } from '@stellar/stellar-sdk';
-import { loadConfig } from '../config.js';
+import type { Context } from 'hono';
+import type { CreateJobChainInput, TxResult } from '../chain.js';
+import { Store, type JobRow, type JobTxHashes, type ReceiptRow } from '../db.js';
+import {
+  applyBps,
+  hexToBytes,
+  isHex32,
+  MAX_CHALLENGE_WINDOW_SEC,
+  MIN_CHALLENGE_WINDOW_SEC,
+  nowSec,
+  type JobState,
+} from '../domain.js';
+import { AppError } from '../errors.js';
+import {
+  buildEscrowReceiptRow,
+  buildReceiptBody,
+  receiptHash as computeReceiptHash,
+  sha256Hex,
+  signReceipt,
+  type EscrowReceiptAction,
+  type SignedReceipt,
+} from '../receipts.js';
+import type { Config, SignerRole } from '../config.js';
+import { toCsv } from '../csv.js';
 
-const router = new Hono();
+/** Minimal chain surface used by the job orchestration routes. */
+export interface JobsChain {
+  readonly network?: string;
+  readonly escrowId?: string;
+  readonly policyId?: string;
+  publicKey(role: SignerRole): string;
+  getJobCount(): Promise<number>;
+  createJob(input: CreateJobChainInput): Promise<TxResult>;
+  fund(jobId: number): Promise<TxResult>;
+  deliver(jobId: number, deliveryHash: Uint8Array, receiptHash: Uint8Array): Promise<TxResult>;
+  approve(jobId: number): Promise<TxResult>;
+  autoRelease(jobId: number): Promise<TxResult>;
+  dispute(jobId: number, reasonHash: Uint8Array): Promise<TxResult>;
+  resolve(jobId: number, buyerRefundBps: number): Promise<TxResult>;
+  cancel(jobId: number): Promise<TxResult>;
+  expire(jobId: number): Promise<TxResult>;
+}
 
-// Load config
-const config = loadConfig();
+export interface JobsRouterDeps {
+  chain: JobsChain;
+  store: Store;
+  config: Config;
+}
 
-// Initialize services
-const chain = new SorobanChain(config);
+export const RECEIPT_CSV_HEADERS = [
+  'id',
+  'kind',
+  'jobId',
+  'payer',
+  'payee',
+  'amount',
+  'token',
+  'payloadHash',
+  'receiptHash',
+  'txHash',
+  'verified',
+  'createdAt',
+  'canonical',
+] as const;
 
-// Initialize store
-const store = new Store(config.dbPath ?? './backend/data/trustlayer.db');
+export function receiptsToCsv(receipts: readonly ReceiptRow[]): string {
+  const rows: unknown[][] = [[...RECEIPT_CSV_HEADERS]];
+  for (const r of receipts) {
+    rows.push([
+      r.id,
+      r.kind,
+      r.jobId ?? '',
+      r.payer,
+      r.payee,
+      r.amount,
+      r.token,
+      r.payloadHash ?? '',
+      r.receiptHash,
+      r.txHash ?? '',
+      r.verified ? 'true' : 'false',
+      r.createdAt,
+      r.canonical ?? '',
+    ]);
+  }
+  return toCsv(rows);
+}
 
-// Health check
-router.get('/', (c) => {
-  return c.json({
-    status: 'ok',
-    network: chain.network,
-    escrowId: chain.escrowId,
-    policyId: chain.policyId,
-    token: config.token?.name,
+function errorResponse(c: Context, err: unknown) {
+  const status = err instanceof AppError ? err.status : 500;
+  const message = err instanceof Error ? err.message : String(err);
+  const payload = {
+    success: false as const,
+    error: message,
+    ...(err instanceof AppError ? { code: err.code, details: err.details } : {}),
+  };
+  if (status === 400) return c.json(payload, 400);
+  if (status === 404) return c.json(payload, 404);
+  if (status === 409) return c.json(payload, 409);
+  if (status === 422) return c.json(payload, 422);
+  if (status === 502) return c.json(payload, 502);
+  if (status === 503) return c.json(payload, 503);
+  if (status === 504) return c.json(payload, 504);
+  return c.json(payload, 500);
+}
+
+function parseJobId(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+async function resolveCreatedJobId(chain: JobsChain, result: TxResult): Promise<number> {
+  const raw = result.result;
+  if (typeof raw === 'bigint') return Number(raw);
+  if (typeof raw === 'number' && Number.isSafeInteger(raw) && raw > 0) return raw;
+  if (typeof raw === 'string' && /^\d+$/.test(raw) && Number(raw) > 0) return Number(raw);
+  return chain.getJobCount();
+}
+
+interface LifecyclePatch {
+  fundedAt?: number;
+  deliveredAt?: number;
+  resolvedAt?: number;
+  deliveryHash?: string | null;
+  receiptHash?: string | null;
+  disputeReasonHash?: string | null;
+  disputeReason?: string | null;
+  buyerRefundBps?: number;
+  buyerRefund?: string | null;
+  sellerPayout?: string | null;
+}
+
+interface ReceiptExtra {
+  payloadHash?: string | null;
+  onChainReceiptHash?: string | null;
+  signedReceipt?: SignedReceipt | null;
+  createdAt?: number;
+}
+
+function finalizeLifecycle(
+  store: Store,
+  job: JobRow,
+  action: EscrowReceiptAction,
+  txKey: keyof JobTxHashes,
+  txHash: string,
+  nextState: JobState,
+  patch: LifecyclePatch = {},
+  receiptExtra: ReceiptExtra = {},
+): JobRow {
+  const at = nowSec();
+  job.tx[txKey] = txHash;
+  job.state = nextState;
+  job.updatedAt = at;
+  if (patch.fundedAt !== undefined) job.fundedAt = patch.fundedAt;
+  if (patch.deliveredAt !== undefined) job.deliveredAt = patch.deliveredAt;
+  if (patch.resolvedAt !== undefined) job.resolvedAt = patch.resolvedAt;
+  if (patch.deliveryHash !== undefined) job.deliveryHash = patch.deliveryHash;
+  if (patch.receiptHash !== undefined) job.receiptHash = patch.receiptHash;
+  if (patch.disputeReasonHash !== undefined) job.disputeReasonHash = patch.disputeReasonHash;
+  if (patch.disputeReason !== undefined) job.disputeReason = patch.disputeReason;
+  if (patch.buyerRefundBps !== undefined) job.buyerRefundBps = patch.buyerRefundBps;
+  if (patch.buyerRefund !== undefined) job.buyerRefund = patch.buyerRefund;
+  if (patch.sellerPayout !== undefined) job.sellerPayout = patch.sellerPayout;
+  store.upsertJob(job);
+
+  const row = buildEscrowReceiptRow({
+    jobId: job.id,
+    action,
+    txHash,
+    buyer: job.buyer,
+    seller: job.seller,
+    amount: job.amount,
+    token: job.token,
+    payloadHash: receiptExtra.payloadHash ?? null,
+    onChainReceiptHash: receiptExtra.onChainReceiptHash ?? null,
+    signedReceipt: receiptExtra.signedReceipt ?? null,
+    createdAt: receiptExtra.createdAt ?? at,
   });
-});
+  store.addReceipt(row);
+  return job;
+}
 
-// Create job
-router.post('/jobs', async (c) => {
-  try {
-    const input = await c.req.json();
+function actionResponse(job: JobRow, result: TxResult) {
+  return {
+    success: true as const,
+    jobId: job.id,
+    hash: result.hash,
+    txHash: result.hash,
+    ledger: result.ledger,
+    state: job.state,
+  };
+}
 
-    // Validate required fields
-    if (!input.buyer || !input.seller || !input.token || !input.amount || !input.deadline || !input.challengeWindow || !input.arbiter || !input.specHash) {
-      return c.json({ error: 'Missing required fields' }, 400);
-    }
+export function createJobsRouter(deps: JobsRouterDeps): Hono {
+  const { chain, store, config } = deps;
+  const router = new Hono();
 
-    // Create job on-chain
-    const result = await chain.createJob({
-      buyer: input.buyer,
-      seller: input.seller,
-      token: input.token,
-      amount: BigInt(input.amount),
-      deadline: input.deadline,
-      challengeWindow: input.challengeWindow,
-      arbiter: input.arbiter,
-      specHash: Buffer.from(input.specHash, 'hex'),
-    });
-
-    // Store locally
-    store.upsertJob({
-      id: 1,
-      buyer: input.buyer,
-      seller: input.seller,
-      token: input.token,
-      amount: input.amount,
-      deadline: input.deadline,
-      challengeWindow: input.challengeWindow,
-      arbiter: input.arbiter,
-      specHash: input.specHash,
-      spec: null,
-      state: 'Created' as const,
-      createdAt: Math.floor(Date.now() / 1000),
-      fundedAt: 0,
-      deliveredAt: 0,
-      resolvedAt: 0,
-      deliveryHash: null,
-      receiptHash: null,
-      disputeReasonHash: null,
-      disputeReason: null,
-      buyerRefundBps: 0,
-      buyerRefund: null,
-      sellerPayout: null,
-      tx: {},
-      label: null,
-      seeded: false,
-      updatedAt: Math.floor(Date.now() / 1000),
-    });
-
+  // Health check
+  router.get('/', (c) => {
     return c.json({
-      success: true,
-      hash: result.hash,
-      ledger: result.ledger,
+      status: 'ok',
+      network: chain.network ?? config.network,
+      escrowId: chain.escrowId ?? config.escrowId,
+      policyId: chain.policyId ?? config.policyId,
+      token: config.token?.name,
     });
-  } catch (err: any) {
-    return c.json({ error: err.message }, 500);
-  }
-});
-
-// Get job
-router.get('/jobs/:id', (c) => {
-  const id = parseInt(c.req.param('id'), 10);
-  const job = store.getJob(id);
-  if (!job) {
-    return c.json({ error: 'Job not found' }, 404);
-  }
-  return c.json({ success: true, job });
-});
-
-// List jobs
-router.get('/jobs', (c) => {
-  const jobs = store.listJobs();
-  return c.json({ success: true, jobs });
-});
-
-// Fund job
-router.post('/jobs/:id/fund', async (c) => {
-  try {
-    const id = parseInt(c.req.param('id'), 10);
-    const job = store.getJob(id);
-    if (!job) {
-      return c.json({ error: 'Job not found' }, 404);
-    }
-
-    const result = await chain.fund(job.id);
-    store.updateJobTx(id, 'fund', result.hash);
-
-    return c.json({
-      success: true,
-      hash: result.hash,
-      ledger: result.ledger,
-    });
-  } catch (err: any) {
-    return c.json({ error: err.message }, 500);
-  }
-});
-
-// Deliver job
-router.post('/jobs/:id/deliver', async (c) => {
-  try {
-    const id = parseInt(c.req.param('id'), 10);
-    const job = store.getJob(id);
-    if (!job) {
-      return c.json({ error: 'Job not found' }, 404);
-    }
-
-    const result = await chain.deliver(job.id, new Uint8Array(32), new Uint8Array(32));
-    store.updateJobTx(id, 'deliver', result.hash);
-
-    return c.json({
-      success: true,
-      hash: result.hash,
-      ledger: result.ledger,
-    });
-  } catch (err: any) {
-    return c.json({ error: err.message }, 500);
-  }
-});
-
-// Approve job
-router.post('/jobs/:id/approve', async (c) => {
-  try {
-    const id = parseInt(c.req.param('id'), 10);
-    const job = store.getJob(id);
-    if (!job) {
-      return c.json({ error: 'Job not found' }, 404);
-    }
-
-    const result = await chain.approve(job.id);
-    store.updateJobTx(id, 'approve', result.hash);
-
-    return c.json({
-      success: true,
-      hash: result.hash,
-      ledger: result.ledger,
-    });
-  } catch (err: any) {
-    return c.json({ error: err.message }, 500);
-  }
-});
-
-// Auto-release job
-router.post('/jobs/:id/auto-release', async (c) => {
-  try {
-    const id = parseInt(c.req.param('id'), 10);
-    const job = store.getJob(id);
-    if (!job) {
-      return c.json({ error: 'Job not found' }, 404);
-    }
-
-    const result = await chain.autoRelease(job.id);
-    store.updateJobTx(id, 'autoRelease', result.hash);
-
-    return c.json({
-      success: true,
-      hash: result.hash,
-      ledger: result.ledger,
-    });
-  } catch (err: any) {
-    return c.json({ error: err.message }, 500);
-  }
-});
-
-// Dispute job
-router.post('/jobs/:id/dispute', async (c) => {
-  try {
-    const id = parseInt(c.req.param('id'), 10);
-    const job = store.getJob(id);
-    if (!job) {
-      return c.json({ error: 'Job not found' }, 404);
-    }
-
-    const result = await chain.dispute(job.id, new Uint8Array(32));
-    store.updateJobTx(id, 'dispute', result.hash);
-
-    return c.json({
-      success: true,
-      hash: result.hash,
-      ledger: result.ledger,
-    });
-  } catch (err: any) {
-    return c.json({ error: err.message }, 500);
-  }
-});
-
-// Resolve job
-router.post('/jobs/:id/resolve', async (c) => {
-  try {
-    const id = parseInt(c.req.param('id'), 10);
-    const job = store.getJob(id);
-    if (!job) {
-      return c.json({ error: 'Job not found' }, 404);
-    }
-
-    const result = await chain.resolve(job.id, 100);
-    store.updateJobTx(id, 'resolve', result.hash);
-
-    return c.json({
-      success: true,
-      hash: result.hash,
-      ledger: result.ledger,
-    });
-  } catch (err: any) {
-    return c.json({ error: err.message }, 500);
-  }
-});
-
-// Cancel job
-router.post('/jobs/:id/cancel', async (c) => {
-  try {
-    const id = parseInt(c.req.param('id'), 10);
-    const job = store.getJob(id);
-    if (!job) {
-      return c.json({ error: 'Job not found' }, 404);
-    }
-
-    const result = await chain.cancel(job.id);
-    store.updateJobTx(id, 'cancel', result.hash);
-
-    return c.json({
-      success: true,
-      hash: result.hash,
-      ledger: result.ledger,
-    });
-  } catch (err: any) {
-    return c.json({ error: err.message }, 500);
-  }
-});
-
-// Expire job
-router.post('/jobs/:id/expire', async (c) => {
-  try {
-    const id = parseInt(c.req.param('id'), 10);
-    const job = store.getJob(id);
-    if (!job) {
-      return c.json({ error: 'Job not found' }, 404);
-    }
-
-    const result = await chain.expire(job.id);
-    store.updateJobTx(id, 'expire', result.hash);
-
-    return c.json({
-      success: true,
-      hash: result.hash,
-      ledger: result.ledger,
-    });
-  } catch (err: any) {
-    return c.json({ error: err.message }, 500);
-  }
-});
-
-// Timeline endpoint
-router.get('/jobs/:id/timeline', (c) => {
-  const id = parseInt(c.req.param('id'), 10);
-  const job = store.getJob(id);
-  if (!job) {
-    return c.json({ error: 'Job not found' }, 404);
-  }
-  const events = store.listJobEvents(id);
-  return c.json({
-    success: true,
-    jobId: id,
-    timeline: events.map((e: any) => ({
-      kind: e.kind,
-      ledger: e.ledger,
-      txHash: e.txHash,
-      at: e.at,
-      data: e.data,
-    })),
   });
-});
 
-// CSV export endpoint
-router.get('/jobs/:id/receipts.csv', (c) => {
-  const id = parseInt(c.req.param('id'), 10);
-  const job = store.getJob(id);
-  if (!job) {
-    return c.json({ error: 'Job not found' }, 404);
-  }
-  const events = store.listJobEvents(id);
-  
-  // CSV header
-  const headers = ['jobId', 'kind', 'ledger', 'txHash', 'at', 'data'];
-  const rows = [headers];
-  
-  // CSV rows
-  for (const event of events) {
-    const dataStr = JSON.stringify(event.data).replace(/"/, '""'); // escape quotes
-    const row = [
-      String(event.jobId),
-      String(event.kind),
-      String(event.ledger),
-      String(event.txHash),
-      String(event.at),
-      dataStr
-    ];
-    rows.push(row);
-  }
-  
-  // Generate CSV content
-  const csvContent = rows.map(row => row.map(cell => cell.replace(/\n/g, ' ')).join(',')).join('\n');
-  
-  return c.body(csvContent, {
-    headers: {
+  // Create job
+  router.post('/jobs', async (c) => {
+    try {
+      const input = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+
+      const buyer = typeof input.buyer === 'string' && input.buyer ? input.buyer : chain.publicKey('buyer');
+      const seller = typeof input.seller === 'string' && input.seller ? input.seller : chain.publicKey('seller');
+      const arbiter = typeof input.arbiter === 'string' && input.arbiter ? input.arbiter : chain.publicKey('arbiter');
+      const token = typeof input.token === 'string' && input.token ? input.token : config.token.contractId;
+      if (!token) {
+        return c.json({ success: false, error: 'token contract id is required.' }, 400);
+      }
+
+      if (input.amount === undefined || input.amount === null || input.amount === '') {
+        return c.json({ success: false, error: 'amount is required (integer base units).' }, 400);
+      }
+      let amount: bigint;
+      try {
+        const rawAmount = input.amount;
+        if (typeof rawAmount !== 'string' && typeof rawAmount !== 'number' && typeof rawAmount !== 'bigint') {
+          throw new Error('bad type');
+        }
+        amount = BigInt(rawAmount);
+      } catch {
+        return c.json({ success: false, error: 'amount must be an integer in base units.' }, 400);
+      }
+      if (amount <= 0n) {
+        return c.json({ success: false, error: 'amount must be greater than zero.' }, 400);
+      }
+
+      const now = nowSec();
+      const deadline =
+        input.deadline === undefined ? now + config.defaults.deadlineSec : Math.floor(Number(input.deadline));
+      if (!Number.isFinite(deadline) || deadline <= now) {
+        return c.json({ success: false, error: 'deadline must be a unix timestamp in the future.' }, 400);
+      }
+
+      const challengeWindow =
+        input.challengeWindow === undefined
+          ? config.defaults.challengeWindowSec
+          : Math.floor(Number(input.challengeWindow));
+      if (!Number.isFinite(challengeWindow) || challengeWindow < MIN_CHALLENGE_WINDOW_SEC || challengeWindow > MAX_CHALLENGE_WINDOW_SEC) {
+        return c.json(
+          {
+            success: false,
+            error: `challengeWindow must be between ${MIN_CHALLENGE_WINDOW_SEC} and ${MAX_CHALLENGE_WINDOW_SEC} seconds.`,
+          },
+          400,
+        );
+      }
+
+      let specHash: string;
+      if (input.specHash !== undefined) {
+        if (!isHex32(input.specHash)) {
+          return c.json({ success: false, error: 'specHash must be 64 hex chars.' }, 400);
+        }
+        specHash = input.specHash.toLowerCase();
+      } else {
+        specHash = sha256Hex(typeof input.spec === 'string' ? input.spec : '');
+      }
+
+      const result = await chain.createJob({
+        buyer,
+        seller,
+        token,
+        amount,
+        deadline,
+        challengeWindow,
+        arbiter,
+        specHash: hexToBytes(specHash),
+      });
+      const jobId = await resolveCreatedJobId(chain, result);
+      const createdAt = nowSec();
+      const job: JobRow = {
+        id: jobId,
+        buyer,
+        seller,
+        token,
+        amount: amount.toString(),
+        deadline,
+        challengeWindow,
+        arbiter,
+        specHash,
+        spec: typeof input.spec === 'string' ? input.spec : null,
+        state: 'Created',
+        createdAt,
+        fundedAt: 0,
+        deliveredAt: 0,
+        resolvedAt: 0,
+        deliveryHash: null,
+        receiptHash: null,
+        disputeReasonHash: null,
+        disputeReason: null,
+        buyerRefundBps: 0,
+        buyerRefund: null,
+        sellerPayout: null,
+        tx: { create: result.hash },
+        label: null,
+        seeded: false,
+        updatedAt: createdAt,
+      };
+      store.upsertJob(job);
+      store.addReceipt(
+        buildEscrowReceiptRow({
+          jobId: job.id,
+          action: 'create',
+          txHash: result.hash,
+          buyer: job.buyer,
+          seller: job.seller,
+          amount: job.amount,
+          token: job.token,
+          createdAt,
+        }),
+      );
+
+      return c.json({
+        success: true,
+        jobId: job.id,
+        id: job.id,
+        hash: result.hash,
+        txHash: result.hash,
+        ledger: result.ledger,
+        job,
+      });
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
+
+  // List jobs
+  router.get('/jobs', (c) => {
+    const jobs = store.listJobs();
+    return c.json({ success: true, jobs });
+  });
+
+  // Receipts ledger (all, or filtered by ?kind=escrow|x402)
+  router.get('/receipts', (c) => {
+    const kindRaw = c.req.query('kind');
+    if (kindRaw !== undefined && kindRaw !== 'escrow' && kindRaw !== 'x402') {
+      return c.json({ success: false, error: 'kind must be "escrow" or "x402".' }, 400);
+    }
+    const receipts = store.listReceipts(kindRaw);
+    return c.json({ success: true, receipts });
+  });
+
+  // Receipts ledger CSV export
+  router.get('/receipts.csv', (c) => {
+    const kindRaw = c.req.query('kind');
+    if (kindRaw !== undefined && kindRaw !== 'escrow' && kindRaw !== 'x402') {
+      return c.json({ success: false, error: 'kind must be "escrow" or "x402".' }, 400);
+    }
+    const csv = receiptsToCsv(store.listReceipts(kindRaw));
+    return c.body(csv, 200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="trustlayer-receipts.csv"',
+    });
+  });
+
+  // Get job
+  router.get('/jobs/:id', (c) => {
+    const id = parseJobId(c.req.param('id'));
+    if (id === null) return c.json({ success: false, error: 'Invalid job id' }, 400);
+    const job = store.getJob(id);
+    if (!job) {
+      return c.json({ success: false, error: 'Job not found' }, 404);
+    }
+    return c.json({ success: true, job });
+  });
+
+  // Fund job
+  router.post('/jobs/:id/fund', async (c) => {
+    try {
+      const id = parseJobId(c.req.param('id'));
+      if (id === null) return c.json({ success: false, error: 'Invalid job id' }, 400);
+      const job = store.getJob(id);
+      if (!job) return c.json({ success: false, error: 'Job not found' }, 404);
+
+      const result = await chain.fund(job.id);
+      const at = nowSec();
+      finalizeLifecycle(store, job, 'fund', 'fund', result.hash, 'Funded', { fundedAt: at }, { createdAt: at });
+      return c.json(actionResponse(job, result));
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
+
+  // Deliver job: either `payload` (server hashes + seller signs a receipt) or explicit 32-byte hex hashes
+  router.post('/jobs/:id/deliver', async (c) => {
+    try {
+      const id = parseJobId(c.req.param('id'));
+      if (id === null) return c.json({ success: false, error: 'Invalid job id' }, 400);
+      const job = store.getJob(id);
+      if (!job) return c.json({ success: false, error: 'Job not found' }, 404);
+
+      const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+      let payload: string | null = null;
+      let deliveryHashHex: string;
+      let receiptHashHex: string;
+      let signedReceipt: SignedReceipt | null = null;
+
+      if (typeof body.payload === 'string') {
+        payload = body.payload;
+        deliveryHashHex = sha256Hex(payload);
+        const bodyFields = buildReceiptBody({
+          network: config.network,
+          jobId: job.id,
+          buyer: job.buyer,
+          seller: job.seller,
+          amount: job.amount,
+          token: job.token,
+          specHash: job.specHash,
+          deliveryHash: deliveryHashHex,
+        });
+        signedReceipt = signReceipt(bodyFields, config.signers.seller);
+        receiptHashHex = computeReceiptHash(bodyFields);
+      } else {
+        if (!isHex32(body.deliveryHash)) {
+          return c.json({ success: false, error: 'deliveryHash must be 64 hex chars (or send payload).' }, 400);
+        }
+        if (!isHex32(body.receiptHash)) {
+          return c.json({ success: false, error: 'receiptHash must be 64 hex chars (or send payload).' }, 400);
+        }
+        deliveryHashHex = body.deliveryHash.toLowerCase();
+        receiptHashHex = body.receiptHash.toLowerCase();
+      }
+
+      const result = await chain.deliver(job.id, hexToBytes(deliveryHashHex), hexToBytes(receiptHashHex));
+      const deliveredAt = nowSec();
+      finalizeLifecycle(
+        store,
+        job,
+        'deliver',
+        'deliver',
+        result.hash,
+        'Delivered',
+        { deliveredAt, deliveryHash: deliveryHashHex, receiptHash: receiptHashHex },
+        {
+          payloadHash: deliveryHashHex,
+          onChainReceiptHash: receiptHashHex,
+          signedReceipt,
+          createdAt: deliveredAt,
+        },
+      );
+      if (payload !== null && signedReceipt) {
+        const receiptRecord: Record<string, unknown> = { ...signedReceipt };
+        store.saveDeliverable({
+          jobId: job.id,
+          payload,
+          payloadFormat: 'text',
+          deliveryHash: deliveryHashHex,
+          receipt: receiptRecord,
+          verifiedPayloadHash: true,
+          createdAt: deliveredAt,
+        });
+      }
+      return c.json({
+        ...actionResponse(job, result),
+        deliveryHash: deliveryHashHex,
+        receiptHash: receiptHashHex,
+        receipt: signedReceipt,
+        receiptHashStored: receiptHashHex,
+      });
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
+
+  // Approve job
+  router.post('/jobs/:id/approve', async (c) => {
+    try {
+      const id = parseJobId(c.req.param('id'));
+      if (id === null) return c.json({ success: false, error: 'Invalid job id' }, 400);
+      const job = store.getJob(id);
+      if (!job) return c.json({ success: false, error: 'Job not found' }, 404);
+
+      const result = await chain.approve(job.id);
+      const at = nowSec();
+      finalizeLifecycle(
+        store,
+        job,
+        'approve',
+        'approve',
+        result.hash,
+        'Released',
+        { resolvedAt: at, buyerRefundBps: 0, buyerRefund: '0', sellerPayout: job.amount },
+        { createdAt: at },
+      );
+      return c.json(actionResponse(job, result));
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
+
+  // Auto-release job
+  router.post('/jobs/:id/auto-release', async (c) => {
+    try {
+      const id = parseJobId(c.req.param('id'));
+      if (id === null) return c.json({ success: false, error: 'Invalid job id' }, 400);
+      const job = store.getJob(id);
+      if (!job) return c.json({ success: false, error: 'Job not found' }, 404);
+
+      const result = await chain.autoRelease(job.id);
+      const at = nowSec();
+      finalizeLifecycle(
+        store,
+        job,
+        'autoRelease',
+        'autoRelease',
+        result.hash,
+        'Released',
+        { resolvedAt: at, buyerRefundBps: 0, buyerRefund: '0', sellerPayout: job.amount },
+        { createdAt: at },
+      );
+      return c.json(actionResponse(job, result));
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
+
+  // Dispute job
+  router.post('/jobs/:id/dispute', async (c) => {
+    try {
+      const id = parseJobId(c.req.param('id'));
+      if (id === null) return c.json({ success: false, error: 'Invalid job id' }, 400);
+      const job = store.getJob(id);
+      if (!job) return c.json({ success: false, error: 'Job not found' }, 404);
+
+      const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+      let reasonHashHex: string;
+      let reasonText: string | null = null;
+      if (isHex32(body.reasonHash)) {
+        reasonHashHex = body.reasonHash.toLowerCase();
+      } else if (typeof body.reason === 'string' && body.reason.length > 0) {
+        reasonText = body.reason;
+        reasonHashHex = sha256Hex(body.reason);
+      } else {
+        return c.json({ success: false, error: 'reasonHash (64 hex) or reason string is required.' }, 400);
+      }
+
+      const result = await chain.dispute(job.id, hexToBytes(reasonHashHex));
+      const at = nowSec();
+      finalizeLifecycle(
+        store,
+        job,
+        'dispute',
+        'dispute',
+        result.hash,
+        'Disputed',
+        { disputeReasonHash: reasonHashHex, disputeReason: reasonText },
+        { createdAt: at },
+      );
+      return c.json({ ...actionResponse(job, result), disputeReasonHash: reasonHashHex });
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
+
+  // Resolve job
+  router.post('/jobs/:id/resolve', async (c) => {
+    try {
+      const id = parseJobId(c.req.param('id'));
+      if (id === null) return c.json({ success: false, error: 'Invalid job id' }, 400);
+      const job = store.getJob(id);
+      if (!job) return c.json({ success: false, error: 'Job not found' }, 404);
+
+      const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+      if (body.buyerRefundBps === undefined || body.buyerRefundBps === null || body.buyerRefundBps === '') {
+        return c.json({ success: false, error: 'buyerRefundBps is required (integer 0..10000).' }, 400);
+      }
+      const bps = Number(body.buyerRefundBps);
+      if (!Number.isInteger(bps) || bps < 0 || bps > 10000) {
+        return c.json({ success: false, error: 'buyerRefundBps must be an integer between 0 and 10000.' }, 400);
+      }
+
+      const result = await chain.resolve(job.id, bps);
+      const at = nowSec();
+      const refund = applyBps(BigInt(job.amount), bps);
+      const sellerPayout = BigInt(job.amount) - refund;
+      const nextState: JobState = bps === 10000 ? 'Refunded' : bps === 0 ? 'Released' : 'Resolved';
+      finalizeLifecycle(
+        store,
+        job,
+        'resolve',
+        'resolve',
+        result.hash,
+        nextState,
+        {
+          resolvedAt: at,
+          buyerRefundBps: bps,
+          buyerRefund: refund.toString(),
+          sellerPayout: sellerPayout.toString(),
+        },
+        { createdAt: at },
+      );
+      return c.json({
+        ...actionResponse(job, result),
+        buyerRefundBps: bps,
+        buyerRefund: refund.toString(),
+        sellerPayout: sellerPayout.toString(),
+      });
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
+
+  // Cancel job
+  router.post('/jobs/:id/cancel', async (c) => {
+    try {
+      const id = parseJobId(c.req.param('id'));
+      if (id === null) return c.json({ success: false, error: 'Invalid job id' }, 400);
+      const job = store.getJob(id);
+      if (!job) return c.json({ success: false, error: 'Job not found' }, 404);
+
+      const result = await chain.cancel(job.id);
+      const at = nowSec();
+      finalizeLifecycle(store, job, 'cancel', 'cancel', result.hash, 'Cancelled', { resolvedAt: at }, { createdAt: at });
+      return c.json(actionResponse(job, result));
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
+
+  // Expire job
+  router.post('/jobs/:id/expire', async (c) => {
+    try {
+      const id = parseJobId(c.req.param('id'));
+      if (id === null) return c.json({ success: false, error: 'Invalid job id' }, 400);
+      const job = store.getJob(id);
+      if (!job) return c.json({ success: false, error: 'Job not found' }, 404);
+
+      const result = await chain.expire(job.id);
+      const at = nowSec();
+      finalizeLifecycle(
+        store,
+        job,
+        'expire',
+        'expire',
+        result.hash,
+        'Refunded',
+        { resolvedAt: at, buyerRefundBps: 10000, buyerRefund: job.amount, sellerPayout: '0' },
+        { createdAt: at },
+      );
+      return c.json(actionResponse(job, result));
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
+
+  // Timeline endpoint (indexed on-chain events for this job)
+  router.get('/jobs/:id/timeline', (c) => {
+    const id = parseJobId(c.req.param('id'));
+    if (id === null) return c.json({ success: false, error: 'Invalid job id' }, 400);
+    const job = store.getJob(id);
+    if (!job) {
+      return c.json({ success: false, error: 'Job not found' }, 404);
+    }
+    const events = store.listJobEvents(id);
+    return c.json({
+      success: true,
+      jobId: id,
+      events,
+      timeline: events.map((e) => ({
+        kind: e.kind,
+        contractId: e.contractId,
+        ledger: e.ledger,
+        txHash: e.txHash,
+        at: e.at,
+        data: e.data,
+      })),
+    });
+  });
+
+  // Receipts ledger rows for a job
+  router.get('/jobs/:id/receipts', (c) => {
+    const id = parseJobId(c.req.param('id'));
+    if (id === null) return c.json({ success: false, error: 'Invalid job id' }, 400);
+    const job = store.getJob(id);
+    if (!job) return c.json({ success: false, error: 'Job not found' }, 404);
+    return c.json({ success: true, jobId: id, receipts: store.listReceiptsForJob(id) });
+  });
+
+  // CSV export endpoint (RFC 4180)
+  router.get('/jobs/:id/receipts.csv', (c) => {
+    const id = parseJobId(c.req.param('id'));
+    if (id === null) return c.json({ success: false, error: 'Invalid job id' }, 400);
+    const job = store.getJob(id);
+    if (!job) {
+      return c.json({ success: false, error: 'Job not found' }, 404);
+    }
+    const csvContent = receiptsToCsv(store.listReceiptsForJob(id));
+    return c.body(csvContent, 200, {
+      'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': `attachment; filename="job-${id}-receipts.csv"`,
-      'Content-Type': 'text/csv',
-    },
+    });
   });
-});
 
-export default router;
+  return router;
+}

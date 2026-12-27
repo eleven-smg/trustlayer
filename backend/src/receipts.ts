@@ -369,4 +369,128 @@ export function x402ReceiptHash(body: X402ReceiptBody): string {
   return sha256Hex(canonicalX402Receipt(body));
 }
 
+// ------------------------------------------------------------------ escrow lifecycle receipts
+
+export type EscrowReceiptAction =
+  | 'create'
+  | 'fund'
+  | 'deliver'
+  | 'approve'
+  | 'autoRelease'
+  | 'dispute'
+  | 'resolve'
+  | 'cancel'
+  | 'expire';
+
+export interface EscrowReceiptInput {
+  jobId: number;
+  action: EscrowReceiptAction;
+  txHash: string;
+  buyer: string;
+  seller: string;
+  amount: bigint | string;
+  token: string;
+  /** sha256 of the delivered payload (deliver only) */
+  payloadHash?: string | null;
+  /** on-chain receipt_hash (deliver only) */
+  onChainReceiptHash?: string | null;
+  /** signed delivery receipt from the seller (deliver only) */
+  signedReceipt?: SignedReceipt | null;
+  createdAt?: number;
+}
+
+export interface EscrowReceiptRow {
+  id: string;
+  kind: 'escrow';
+  jobId: number;
+  resource: null;
+  payer: string;
+  payee: string;
+  amount: string;
+  token: string;
+  payloadHash: string | null;
+  receiptHash: string;
+  signature: string | null;
+  signer: string | null;
+  canonical: string | null;
+  receiptJson: string | null;
+  txHash: string;
+  verified: boolean;
+  createdAt: number;
+}
+
+export function escrowReceiptId(jobId: number, action: EscrowReceiptAction): string {
+  return `escrow:${jobId}:${action}`;
+}
+
+/**
+ * Build the receipts-ledger row for an escrow lifecycle transaction.
+ * When a signed seller delivery receipt is supplied its canonical JSON,
+ * signature and receipt hash are recorded verbatim; otherwise the row is a
+ * deterministic canonical record of the confirmed action keyed by tx hash.
+ */
+export function buildEscrowReceiptRow(input: EscrowReceiptInput): EscrowReceiptRow {
+  const createdAt = input.createdAt ?? nowSec();
+  const amount = input.amount.toString();
+
+  if (input.signedReceipt) {
+    const signed = input.signedReceipt;
+    const canonical = canonicalReceipt(signed);
+    const computedHash = sha256Hex(canonical);
+    return {
+      id: escrowReceiptId(input.jobId, input.action),
+      kind: 'escrow',
+      jobId: input.jobId,
+      resource: null,
+      payer: input.buyer,
+      payee: input.seller,
+      amount,
+      token: input.token,
+      payloadHash: signed.delivery_hash,
+      receiptHash: input.onChainReceiptHash?.toLowerCase() ?? computedHash,
+      signature: signed.signature,
+      signer: signed.signer,
+      canonical,
+      receiptJson: JSON.stringify(signed),
+      txHash: input.txHash,
+      verified: true,
+      createdAt,
+    };
+  }
+
+  const canonical = JSON.stringify({
+    v: 1,
+    kind: 'escrow',
+    action: input.action,
+    job_id: input.jobId,
+    tx_hash: input.txHash,
+    payer: input.buyer,
+    payee: input.seller,
+    amount,
+    token: input.token,
+    payload_hash: input.payloadHash ?? null,
+    receipt_hash: input.onChainReceiptHash ?? null,
+    created_at: createdAt,
+  });
+  return {
+    id: escrowReceiptId(input.jobId, input.action),
+    kind: 'escrow',
+    jobId: input.jobId,
+    resource: null,
+    payer: input.buyer,
+    payee: input.seller,
+    amount,
+    token: input.token,
+    payloadHash: input.payloadHash ?? null,
+    receiptHash: sha256Hex(canonical),
+    signature: null,
+    signer: null,
+    canonical,
+    receiptJson: null,
+    txHash: input.txHash,
+    verified: true,
+    createdAt,
+  };
+}
+
 export { bytesToHex };

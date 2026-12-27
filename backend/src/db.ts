@@ -299,6 +299,21 @@ export class Store {
     this.db = new DatabaseSync(dbPath);
     this.db.exec('PRAGMA journal_mode = WAL;');
     this.db.exec(SCHEMA);
+    // NULL job_id values (policy events) bypass UNIQUE(job_id, kind, tx_hash),
+    // so dedupe on an expression index instead. Collapse any legacy duplicates first.
+    const hasIndex = this.db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'uq_job_events_tx'")
+      .get() as { name: string } | undefined;
+    if (!hasIndex) {
+      this.db.exec(
+        `DELETE FROM job_events WHERE id NOT IN (
+           SELECT MIN(id) FROM job_events GROUP BY tx_hash, kind, IFNULL(job_id, -1)
+         );`,
+      );
+      this.db.exec(
+        'CREATE UNIQUE INDEX IF NOT EXISTS uq_job_events_tx ON job_events(tx_hash, kind, IFNULL(job_id, -1));',
+      );
+    }
   }
 
   close(): void {
@@ -505,6 +520,13 @@ export class Store {
         ? this.db.prepare('SELECT * FROM receipts WHERE kind = ? ORDER BY created_at DESC, id DESC').all(kind)
         : this.db.prepare('SELECT * FROM receipts ORDER BY created_at DESC, id DESC').all()
     ) as Record<string, unknown>[];
+    return rows.map((r) => this.mapReceipt(r));
+  }
+
+  listReceiptsForJob(jobId: number): ReceiptRow[] {
+    const rows = this.db
+      .prepare('SELECT * FROM receipts WHERE job_id = ? ORDER BY rowid ASC')
+      .all(jobId) as Record<string, unknown>[];
     return rows.map((r) => this.mapReceipt(r));
   }
 
