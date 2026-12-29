@@ -1,10 +1,13 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import './index.css';
 
-const root = ReactDOM.createRoot(document.getElementById('root') as any);
-root.render(
+const container = document.getElementById('root');
+if (!container) throw new Error('Root container #root not found');
+
+ReactDOM.createRoot(container).render(
   <React.StrictMode>
     <App />
-  </React.StrictMode>
+  </React.StrictMode>,
 );

@@ -229,7 +229,7 @@
   - Real SEP-41 transfer tx `3a1418cce3085eb22e6f655670a2d014d13f2024f82e009c94e663b1f1f54d9c` ledger 6498419, RPC SUCCESS, invoke `transfer(buyer, seller, 500000)`.
   - Paid GET with X-PAYMENT -> 200 + X-PAYMENT-RESPONSE header, receipt hash `450d4eb051db72f695cb18a8037ff3bbb55e4ae77c10a0d343f26d0a9af5ad53`, payload hash `70ae9f832901f37bb89056dc3d619da549ba665326e6746573be4c5702e14ad9`, seller signature valid.
   - Replay same X-PAYMENT -> 409 `X402_REPLAY` (challenge used_at 1798515758); SQLite has x402_payments row and `x402:<txHash>` receipt row (verified=1).
-- Updated `docs/EVIDENCE.md` section 9 with the full proof. Truthful queue: 14/24 done (58.3%); P3-T5 now live-verified.
+- Updated `docs/EVIDENCE.md` section 9 with the full proof. Truthful queue: 12/24 done (50.0%); P3-T5 now live-verified.
 
 ## 2026-12-29T04:00Z - P3-T7 LIVE TESTNET PROOF COMPLETE (seed + seeded demo story + E2E smoke)
 
@@ -238,7 +238,7 @@
   - Seed run 1 exit 0: policy tx 6b16d42b... + allowlist tx 25e35a7a...; good job #8 `[seed:good]` Released (create cc26153e..., fund 204e6f42..., deliver 3739243a..., autoRelease 36f67c07...); bad job #10 `[seed:bad]` Refunded (create a8d2a9d6..., fund bc69aac9..., deliver f989d459..., dispute 224efe59..., resolve 4eda776e..., buyerRefundBps 10000).
   - Seed run 2 exit 0: jobs total 2 -> 2, good marker 1 -> 1, bad marker 1 -> 1, both `action=existing`, no duplicate jobs (policy/allowlist re-asserted each run).
   - Smoke exit 0: 44/44 passed, 0 failed, including on-chain job states, API==chain state, spec/delivery hashes, buyerRefundBps, receipts (4/5), timeline (4/5), policy allowlistOnly/paused/perTxCap and seller allowlisted on-chain.
-- Updated `docs/EVIDENCE.md` section 10. Truthful queue: 15/24 done (62.5%).
+- Updated `docs/EVIDENCE.md` section 10. Truthful queue: 14/24 done (58.3%) after P3-T6 and P3-T7 live proofs.
 
 ## 2026-12-29T04:15Z - P3-T6 LIVE TESTNET PROOF COMPLETE (buyer + seller agents + real x402 demo)
 
@@ -246,4 +246,10 @@
 - Verification: agents `npx tsc -p tsconfig.json --noEmit` exit 0; `npx tsx --test test/*.test.ts` -> 4/4 pass.
 - Live x402 demo (`npm run demo:x402`, API_BASE port 8798, temp DB, log `p3t6-x402/demo.log`): exit 0; 402 challenge nonce bd11b526... -> real TUSD transfer tx `1270e25fa217acaad72cb334292e0c3672cbba18043dd68cdae612d6e6155ce1` ledger 6498609 -> 200 + X-PAYMENT-RESPONSE (receipt signature valid, payloadHash 5913f4d2..., receiptHash 2c6fdcb2...) -> replay 409 X402_REPLAY.
 - Live repo agents (`npm run agent:seller` + `npm run agent:buyer`, API_BASE port 8799, temp DB, logs `p3t6-repo/`): seller found funded job #13, delivered, verified receipt; buyer exit 0, verified escrow:13:deliver and approved -> job 13 Released. Txs all SUCCESS via RPC: create `c8d75526...` ledger 6498699, fund `2d403761...` 6498700, deliver `6f4cd7db...` 6498701, approve `9adedfb6...` 6498703; deliveryHash ec566512..., receiptHash 51975c06..., signer seller.
-- Updated `docs/EVIDENCE.md` section 11 and README status/endpoints/limitations. Truthful queue: 16/24 done (66.7%).
+- Updated `docs/EVIDENCE.md` section 11 and README status/endpoints/limitations. Truthful queue: 13/24 done (54.2%) after P3-T6.
+
+## 2026-12-29T04:20Z - P4-T1 COMPLETE (frontend scaffold + design system + API client)
+
+- Built frontend foundation: `frontend/tsconfig.json`, Vite 7 + React 19 + TypeScript + Tailwind v4 dark design tokens (`src/index.css`), `Layout.tsx` (desktop sidebar + mobile nav, health polling, demo-mode banner), typed API client (`lib/api.ts`: jobs, receipts, policies, x402), `lib/format.ts` (stellar.expert helpers), `lib/toast.tsx`, `lib/useHashRoute.ts`, reusable `components/ui.tsx`, live Overview dashboard (`pages/Overview.tsx`) and route placeholders.
+- Verified: `npx tsc -p tsconfig.json --noEmit` exit 0; `npx vite build` exit 0 (dist 1.02 kB HTML, 35.90 kB CSS, 249.76 kB JS); dev server on port 5179 served `GET /` HTTP 200 and `GET /src/main.tsx` HTTP 200 (stopped afterward).
+- Recorded in `docs/EVIDENCE.md` section 12. Truthful queue: 15/24 done (62.5%). Next: P4-T2.

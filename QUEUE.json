@@ -332,11 +332,11 @@
       "depends_on": [
         "P3-T3"
       ],
-      "status": "todo",
+      "status": "done",
       "files": [
         "frontend/"
       ],
-      "updated_at": "2026-12-23"
+      "updated_at": "2026-12-29T04:20:00Z"
     },
     {
       "id": "P4-T2",
@@ -524,9 +524,9 @@
       ]
     }
   ],
-  "current_version": "v0.3",
-  "current_phase": "P3",
-  "current_task": "P4-T1: Frontend scaffold + design system + API client",
-  "last_commit": "bbb800f",
-  "updated_at": "2026-12-29T04:15:00Z"
+  "current_version": "v0.5",
+  "current_phase": "P4",
+  "current_task": "P4-T2: Dashboard + jobs list + job detail with state timeline and role actions",
+  "last_commit": "7993307",
+  "updated_at": "2026-12-29T04:20:00Z"
 }

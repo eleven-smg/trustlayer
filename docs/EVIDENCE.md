@@ -273,3 +273,12 @@ Run from the repo against isolated backend port 8799 (fresh temp DB):
 | approve | `9adedfb69e0ee54a076e982168e8222f43d2df2a1897497c05dcc7fb69875f66` | 6498703 | SUCCESS |
 
 Job #13 final state `Released`, `deliveryHash=ec5665120dfef749c53b2780abef9abf5fd64b4edc7cbb739b99549fce2d42a0`, `receiptHash=51975c0633da12f50140bf4f2dbc8705777e4c8e257c4108fec8b3daaa474b5b`, signer `GB4WG6ESPZQF2WOBHQ4QT6UKL4LL4CR4ABMV3XEUAXYHHH2B6B5ZLXUE`.
+
+## 12. P4-T1 — Frontend scaffold + design system + API client
+
+Date: 2026-12-29 (UTC). Verified locally:
+
+- `npm run typecheck` in `frontend/` (`npx tsc -p tsconfig.json --noEmit`) -> exit 0.
+- `npx vite build` -> exit 0; production bundle built (`dist/index.html` 1.02 kB, `dist/assets/index-*.css` 35.90 kB, `dist/assets/index-*.js` 249.76 kB).
+- Dev server `vite --host 127.0.0.1 --port 5179 --strictPort` -> `GET /` returned HTTP 200 (1175 bytes, app HTML) and `GET /src/main.tsx` returned HTTP 200 (2458 bytes, transformed module). The Vite process was stopped afterward.
+- Implemented: Vite + React 19 + TypeScript + Tailwind v4 dark design system (`frontend/src/index.css` `@theme` tokens), sidebar + mobile nav (`Layout.tsx`), typed API client (`lib/api.ts`), formatting + stellar.expert helpers (`lib/format.ts`), toast provider (`lib/toast.tsx`), hash router (`lib/useHashRoute.ts`), reusable UI components (`components/ui.tsx`), demo-mode banner, health polling, live Overview dashboard (`pages/Overview.tsx`) and route placeholders for Jobs/Policies/Receipts/Verify.

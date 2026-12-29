@@ -1,11 +1,11 @@
 {
-  "current_version": "v0.3",
-  "current_phase": "P3",
-  "current_task": "P3-T6: Agent CLIs (buyer + seller) + x402 paid-call demo",
-  "last_commit": "bbb800f",
-  "updated_at": "2026-12-29T04:15:00Z",
-  "test_status": "backend typecheck exit 0; 113/113 backend tests pass (21 suites); agents typecheck exit 0; agents 4/4 tests pass; P3-T5 live x402 proof complete (tx 3a1418cc...); P3-T6 live proof complete: repo buyer/seller agents job 13 Released (create c8d75526..., fund 2d403761..., deliver 6f4cd7db..., approve 9adedfb6..., all RPC SUCCESS) and demo:x402 real transfer tx 1270e25f... ledger 6498609 (402->200->409, receiptHash 2c6fdcb2...); P3-T7 live seed+smoke proof complete (jobs 8/10, 44/44 smoke); frontend P4-T1 typecheck+build+dev serve verified",
-  "next_up": "Commit P4-T1 frontend scaffold/design system/API client/Overview; then implement P4-T2 Dashboard/Jobs/JobDetail, P4-T3 Policies, P4-T4 Receipts/Verify/x402 playground, P4-T5 Judge Mode polish, then P5-P8.",
+  "current_version": "v0.5",
+  "current_phase": "P4",
+  "current_task": "P4-T2: Dashboard + jobs list + job detail with state timeline and role actions",
+  "last_commit": "7993307",
+  "updated_at": "2026-12-29T04:20:00Z",
+  "test_status": "backend typecheck exit 0; 113/113 backend tests pass (21 suites); agents typecheck exit 0; agents 4/4 tests pass; frontend typecheck exit 0 + vite build exit 0 + dev server HTTP 200; P3-T5/T6/T7 live testnet proofs complete and recorded in docs/EVIDENCE.md; 15/24 tasks done",
+  "next_up": "P4-T2 Dashboard/Jobs/JobDetail with stepper timeline, event log, role actions, create-job modal; then P4-T3 Policies, P4-T4 Receipts/Verify/x402 playground, P4-T5 Judge Mode polish, P5-P8.",
   "blockers": [],
   "contract_ids": {
     "policy": "CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5",
