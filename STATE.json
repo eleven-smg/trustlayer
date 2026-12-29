@@ -1,10 +1,10 @@
 {
   "current_version": "v0.3",
   "current_phase": "P3",
-  "current_task": "P3-T6: Agent CLIs (buyer + seller) + x402 paid-call demo",
-  "last_commit": "ccc20e6",
-  "updated_at": "2026-12-29T03:00:00Z",
-  "test_status": "backend typecheck exit 0; 75/75 tests pass (config 21, receipts 9, P3-T3 19, P3-T4 26, P3-T5 29, P3-T6 3 scripts); P3-T3 live testnet lifecycle job 5 + P3-T4 live testnet policy/job 6 proofs complete (all txs SUCCESS via Soroban RPC); P3-T5 x402 backend and tests committed; P3-T6 agent CLIs implemented and committed (buyer + seller + x402 demo)",
+  "current_task": "P3-T7: Seed script + seeded demo story + E2E smoke",
+  "last_commit": "3670380",
+  "updated_at": "2026-12-29T03:30:00Z",
+  "test_status": "backend typecheck exit 0; 75/75 tests pass (config 21, receipts 9, P3-T3 19, P3-T4 26, P3-T5 29, P3-T6 3 scripts); P3-T3 live testnet lifecycle job 5 + P3-T4 live testnet policy/job 6 proofs complete (all txs SUCCESS via Soroban RPC); P3-T5 x402 backend and tests committed; P3-T6 agent CLIs implemented and committed (buyer + seller + x402 demo); P3-T7 seed+smoke scripts committed and ready for live proof",
   "next_up": "P3-T5: implement backend/src/x402.ts, backend/src/routes/x402.ts, wire at /api/x402, tests, then live testnet 402->pay->200 proof with real transfer tx and replay rejection. Then P3-T6 agent CLIs, P3-T7 seed/smoke, P4 frontend, P5-P8.",
   "blockers": [],
   "contract_ids": {
