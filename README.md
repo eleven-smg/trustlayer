@@ -54,18 +54,17 @@ TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): 
   - `db.ts` — SQLite schema and store (jobs, receipts, job events, meta/cursor, deliverables).
   - `domain.ts`, `errors.ts`, `server.ts` — shared helpers/errors and Hono server wiring.
 - `backend/config/demo-keys.testnet.json` — committed testnet-only throwaway keypairs matching the accounts in `deployments/testnet.json`. Never use these for real funds.
-- `backend/test/` — 75 backend tests (`config.test.ts`, `receipts.test.ts`, `p3t3.test.ts`, `p3t4.test.ts`).
-- `scripts/deploy.ts` — contract deploy script.
+- `backend/test/` — 113 backend tests (`config.test.ts`, `receipts.test.ts`, `p3t3.test.ts`, `p3t4.test.ts`, `x402.test.ts`).
+- `agents/` — buyer, seller and x402 demo CLIs (`agents/src/`), plus 4 helper tests.
+- `scripts/deploy.ts` — contract deploy script; `scripts/seed.ts` — idempotent demo seeder; `scripts/smoke-e2e.ts` — on-chain smoke assertions.
 - `deployments/testnet.json` — real testnet deployment manifest (contract IDs, deploy/init tx hashes, accounts, smoke tx hashes).
-- `docs/EVIDENCE.md` — evidence for P3-T3 and P3-T4 (testnet HTTP API lifecycle and policy proofs, indexer, receipts, CSV, restart persistence).
+- `docs/EVIDENCE.md` — evidence for P3-T3 through P3-T7 (testnet lifecycle, policy, x402, agents, seed/smoke proofs).
 - `SUBMISSION.md` — hackathon submission summary and status.
 
 **Explicitly not built yet**
 
-- `frontend/` is a Vite + React + Tailwind scaffold only (`App.tsx` renders the text "TrustLayer Judge Mode"). There are no working UI pages, no API client, no Judge Mode UI, no receipts/verify/policy pages.
-- `agents/` is empty (only `package.json`; no buyer/seller/x402 agent CLIs).
-- x402 is a placeholder/stub: `GET /api/x402/data` and `GET /api/x402/challenge` just return a challenge JSON object; there is no paywall, payment verification, or x402 receipt flow.
-- Seed script, smoke-e2e script, `npm run judge`, and Judge Mode are roadmap items (P3-T5 onward); the `package.json` script entries that point at `scripts/seed.ts`, `scripts/smoke-e2e.ts`, `scripts/judge.mjs`, `scripts/ci.mjs`, `scripts/contracts.mjs` are not implemented yet.
+- `frontend/` has the P4-T1 design system, layout/nav, typed API client, toast provider and Overview dashboard; Jobs, Policies, Receipts, Verify and Judge Mode pages are still placeholders until P4-T2..P4-T5.
+- `npm run judge`, `scripts/ci.mjs` and `scripts/contracts.mjs` (root `build:contracts`/`test:contracts`/`ci`/`judge` entries) are not implemented yet (P6/P8).
 - No hosted deployment; run locally per [How to run](#how-to-run).
 
 ## Testnet deployments (real)
@@ -116,7 +115,7 @@ npm run test -w backend
 ```
 
 - `npm run typecheck -w backend` (or from `backend/`: `npx tsc -p tsconfig.json --noEmit`) — currently exits 0.
-- `npm run test -w backend` (or from `backend/`: `npx tsx --test test/*.test.ts`) — currently 49 tests, 49 pass, 0 fail.
+- `npm run test -w backend` (or from `backend/`: `npx tsx --test test/*.test.ts`) — currently 113 tests, 113 pass, 0 fail (21 suites).
 
 Start the API:
 
@@ -174,9 +173,9 @@ Policies (mounted at `/api/policies`):
 - `POST /api/policies/simulate` — dry-run `check_spend` on-chain via RPC with `{ "agent", "seller", "amount" }`; returns `allowed`, `code`, `name`, `reason`, projected daily spend/remaining cap, allowlist/pause flags and ledger context.
 - The jobs fund route runs the same on-chain `check_spend` preflight before submitting a fund tx; policy rejection returns HTTP 422 `POLICY_REJECTED` with decoded `policyCode`/`policyError` and never submits a fund tx.
 
-x402 (placeholder/stub only):
+x402 paywall (mounted at `/api`):
 
-- `GET /api/x402/data` and `GET /api/x402/challenge` — return a challenge JSON object only (nonce, resource, amount, asset, network, expiresAt). No payment verification or paywall exists yet.
+- `GET /api/x402/data?symbol=BTC` (alias `GET /api/x402/challenge`) — without payment returns HTTP 402 with `PAYMENT-REQUIRED` base64 JSON challenge and `code: PAYMENT_REQUIRED`. With `X-PAYMENT` (base64 JSON `{ scheme, network, txHash, from, nonce }`) it verifies the real SEP-41 transfer tx on-chain, records the payment + receipt (`x402:<txHash>`), and returns 200 with demo data and `X-PAYMENT-RESPONSE` header. Replaying a used challenge returns 409 `X402_REPLAY`; wrong amount/recipient/function or failed tx returns 402 with a specific code.
 
 Unmatched routes return 404.
 
@@ -187,17 +186,20 @@ Real and verified now:
 - Rust/Soroban contracts (escrow, policy, TUSD demo token) with unit tests (29 escrow + 17 policy on the Rust side) and real testnet deployments (IDs and tx hashes above).
 - Testnet on-chain smoke of a full job lifecycle to `Released` (recorded in `deployments/testnet.json` and `SUBMISSION.md`).
 - TypeScript backend: config loading, Soroban RPC chain client, job lifecycle routes, receipts ledger, ed25519 seller-signed delivery receipts, CSV export, event indexer with dedupe and persisted cursor, SQLite store.
-- 75/75 backend tests passing and backend typecheck clean.
+- 113/113 backend tests passing and backend typecheck clean; 4/4 agents helper tests passing.
 - Real testnet HTTP API lifecycle proof for job 5 (4 SUCCESS txs, indexer picked up events in 0.51s, 4 receipts + CSV, cursor persisted across restart).
 - Real testnet policy proof (P3-T4): policy set/allowlist/pause/unpause txs confirmed SUCCESS, simulator returns decoded codes (0, 2, 4, 5), and a paused policy blocks `POST /api/jobs/6/fund` with 422 `POLICY_REJECTED` (no tx) until unpaused; see `docs/EVIDENCE.md`.
+- Real testnet x402 proof (P3-T5): 402 challenge -> real TUSD transfer -> 200 + signed receipt -> replay 409 (tx `3a1418cc...`); see `docs/EVIDENCE.md` section 9.
+- Real testnet agent proof (P3-T6): `npm run agent:seller` + `npm run agent:buyer` drove job 13 to `Released` (4 SUCCESS txs), and `npm run demo:x402` performed a real transfer + 402->200->409 flow; see `docs/EVIDENCE.md` section 11.
+- Real testnet seed/smoke proof (P3-T7): good job 8 `Released`, bad job 10 `Refunded`, second seed run idempotent, smoke 44/44 passed including on-chain assertions; see `docs/EVIDENCE.md` section 10.
+- Frontend P4-T1: Vite + React + TypeScript + Tailwind v4 dark design system, sidebar/mobile nav, typed API client, toasts, demo-mode banner and live Overview dashboard (`npm run dev:web`, typecheck + build pass).
 
 Roadmap / not done:
 
-- P3-T5 — x402 paid-API flow (currently stub).
-- P3-T6 — agent CLIs (buyer/seller/x402) — `agents/` is empty.
-- P3-T7 — seed script and end-to-end smoke script.
-- P4 — frontend UI / Judge Mode (scaffold only).
+- P4-T2..P4-T5 — Jobs/Dashboard, Policies, Receipts/Verify, Judge Mode polish and screenshots.
+- P5 — end-to-end integration + bug bash.
 - P6 — CI and docs polish.
+- P7 — demo script/assets.
 - P8 — Judge runbook.
 - On-chain policy link (`set_policy_contract`) is not yet stored on the escrow contract; planned via the TS SDK in P3.
 
@@ -207,9 +209,9 @@ Roadmap / not done:
 - Policy mutation endpoints (`PUT /api/policies/:agent`, pause, allowlist) sign with the server-held testnet owner key and are not authenticated/admin-gated; do not expose this demo API publicly.
 - Policy mutations and fund preflight rely on the server-held owner/buyer keys in the committed testnet-only demo key file.
 - No hosted deployment; the API runs locally only.
-- No working UI yet (frontend is a scaffold).
+- UI pages beyond the Overview dashboard are still placeholders (P4-T2..P4-T5 in progress).
 - No demo video yet.
-- x402 is only a placeholder endpoint; there is no real paywall, payment verification, or x402 receipt issuance.
+- x402 is a demo paywall on testnet TUSD (premium data is demo data; not a production payment gateway).
 - This is testnet only. The committed demo keys and TUSD token are throwaway and must never be used with real funds.
 
 See `docs/EVIDENCE.md` for the P3-T3 proof and `SUBMISSION.md` for the submission status and judging notes.

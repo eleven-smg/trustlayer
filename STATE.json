@@ -2,10 +2,10 @@
   "current_version": "v0.3",
   "current_phase": "P3",
   "current_task": "P3-T6: Agent CLIs (buyer + seller) + x402 paid-call demo",
-  "last_commit": "29af828",
-  "updated_at": "2026-12-29T04:00:00Z",
-  "test_status": "backend typecheck exit 0; 113/113 tests pass (21 suites); agents typecheck exit 0; agents 4/4 tests pass; P3-T5 live x402 proof complete (tx 3a1418cc... ledger 6498419); P3-T7 live seed+smoke proof complete on port 8796 (good job 8 Released, bad job 10 Refunded, second seed idempotent, smoke 44/44 passed); P3-T6 x402 demo real-payment CLI passed on port 8798 (tx 1270e25f... ledger 6498609, 402->200->409); buyer/seller agent live proof pending",
-  "next_up": "Finish P3-T6 live buyer/seller agent proof + commit; then P4-T1 frontend commit and P4-T2..P8-T1.",
+  "last_commit": "bbb800f",
+  "updated_at": "2026-12-29T04:15:00Z",
+  "test_status": "backend typecheck exit 0; 113/113 backend tests pass (21 suites); agents typecheck exit 0; agents 4/4 tests pass; P3-T5 live x402 proof complete (tx 3a1418cc...); P3-T6 live proof complete: repo buyer/seller agents job 13 Released (create c8d75526..., fund 2d403761..., deliver 6f4cd7db..., approve 9adedfb6..., all RPC SUCCESS) and demo:x402 real transfer tx 1270e25f... ledger 6498609 (402->200->409, receiptHash 2c6fdcb2...); P3-T7 live seed+smoke proof complete (jobs 8/10, 44/44 smoke); frontend P4-T1 typecheck+build+dev serve verified",
+  "next_up": "Commit P4-T1 frontend scaffold/design system/API client/Overview; then implement P4-T2 Dashboard/Jobs/JobDetail, P4-T3 Policies, P4-T4 Receipts/Verify/x402 playground, P4-T5 Judge Mode polish, then P5-P8.",
   "blockers": [],
   "contract_ids": {
     "policy": "CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5",
@@ -28,7 +28,12 @@
     "p3t4_unpause": "ceb03896535ef8e6ecc19a0fa99d98a43d45a638467f3c790048e1236c0169f7",
     "job6_create": "0a9f18dd0827b444a5edd4c331f2e9b09d9aa93e9e50736cf59e9077465048d0",
     "job6_fund": "e1afbf7a31c8b6c6b0f01e5553da0a68327490d62c1ffa4ab1f2377e3cae4369",
-    "p3t5_x402_transfer": "3a1418cce3085eb22e6f655670a2d014d13f2024f82e009c94e663b1f1f54d9c"
+    "p3t5_x402_transfer": "3a1418cce3085eb22e6f655670a2d014d13f2024f82e009c94e663b1f1f54d9c",
+    "p3t6_x402_demo_transfer": "1270e25fa217acaad72cb334292e0c3672cbba18043dd68cdae612d6e6155ce1",
+    "job13_create": "c8d75526bec42a3145f4ee1ee492486e4941a66045035e7505b1b4fc2c5a4ede",
+    "job13_fund": "2d403761d02bcbbbf9bebe2471a1e736e093b7fc53dd2d0600e047f31fc6bbc9",
+    "job13_deliver": "6f4cd7dbfb8f6ab83e63450a3f1ad353988774896ffee95a963fcc516ed6bfd5",
+    "job13_approve": "9adedfb69e0ee54a076e982168e8222f43d2df2a1897497c05dcc7fb69875f66"
   },
   "version": "v0.3",
   "token_contract": "CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC"

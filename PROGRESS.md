@@ -239,3 +239,11 @@
   - Seed run 2 exit 0: jobs total 2 -> 2, good marker 1 -> 1, bad marker 1 -> 1, both `action=existing`, no duplicate jobs (policy/allowlist re-asserted each run).
   - Smoke exit 0: 44/44 passed, 0 failed, including on-chain job states, API==chain state, spec/delivery hashes, buyerRefundBps, receipts (4/5), timeline (4/5), policy allowlistOnly/paused/perTxCap and seller allowlisted on-chain.
 - Updated `docs/EVIDENCE.md` section 10. Truthful queue: 15/24 done (62.5%).
+
+## 2026-12-29T04:15Z - P3-T6 LIVE TESTNET PROOF COMPLETE (buyer + seller agents + real x402 demo)
+
+- Fixed relative imports in `agents/src/{common,buyer,seller}.ts` (`../backend/src` -> `../../backend/src`, previously `ERR_MODULE_NOT_FOUND`); rewrote `agents/src/x402-demo.ts` to send a real SEP-41 transfer via `SorobanChain.transferToken` and verify tx + receipt + replay (no mocked tx hash); added `agents/src/common.ts`, `agents/tsconfig.json`, `agents/test/agents.test.ts` (4 tests).
+- Verification: agents `npx tsc -p tsconfig.json --noEmit` exit 0; `npx tsx --test test/*.test.ts` -> 4/4 pass.
+- Live x402 demo (`npm run demo:x402`, API_BASE port 8798, temp DB, log `p3t6-x402/demo.log`): exit 0; 402 challenge nonce bd11b526... -> real TUSD transfer tx `1270e25fa217acaad72cb334292e0c3672cbba18043dd68cdae612d6e6155ce1` ledger 6498609 -> 200 + X-PAYMENT-RESPONSE (receipt signature valid, payloadHash 5913f4d2..., receiptHash 2c6fdcb2...) -> replay 409 X402_REPLAY.
+- Live repo agents (`npm run agent:seller` + `npm run agent:buyer`, API_BASE port 8799, temp DB, logs `p3t6-repo/`): seller found funded job #13, delivered, verified receipt; buyer exit 0, verified escrow:13:deliver and approved -> job 13 Released. Txs all SUCCESS via RPC: create `c8d75526...` ledger 6498699, fund `2d403761...` 6498700, deliver `6f4cd7db...` 6498701, approve `9adedfb6...` 6498703; deliveryHash ec566512..., receiptHash 51975c06..., signer seller.
+- Updated `docs/EVIDENCE.md` section 11 and README status/endpoints/limitations. Truthful queue: 16/24 done (66.7%).

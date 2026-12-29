@@ -1,28 +1,34 @@
 /**
- * TrustLayer buyer agent CLI
- * 
- * flow:
- *   1. POST /api/jobs       → create job (Created state)
- *   2. POST /api/jobs/:id/fund  → fund job (Funded state)
- *   3. Poll GET /api/jobs/:id → wait for Delivered/Released/Refunded
- *   4. GET /api/jobs/:id/receipts  → fetch receipt rows
- *   5. POST /api/jobs/:id/approve → Released (if delivered)
- * 
- * Dependencies: P3-T3 (job lifecycle API) + P3-T5 (x402 not needed for buyer core)
- * 
- * Usage: npm run agent:buyer  (from repo root)
- *  Exit 0 on success, exit 1 on any failure.
+ * TrustLayer buyer agent CLI.
+ *
+ * Drives the real HTTP API end to end:
+ *   create job -> fund (policy preflight) -> wait for seller delivery ->
+ *   fetch + verify the seller-signed delivery receipt -> approve (Released).
+ *
+ * Usage: npm run agent:buyer   (API_BASE overrides the configured host/port)
+ * Exit 0 on success, 1 on any failure.
  */
 
-import { fetch } from 'undici';
-import { loadConfig } from '../backend/src/config.js';
-import { verifyReceipt } from '../backend/src/receipts.js';
-import { type VerificationResult } from '../backend/src/receipts.js';
+import { loadConfig } from '../../backend/src/config.js';
+import { verifyReceiptJson, type VerificationResult } from '../../backend/src/receipts.js';
+import { apiJson, escrowDeliverReceiptId, isTerminalJobState, resolveApiBase } from './common.js';
 
 const config = loadConfig();
-const BASE = `http://${config.host ?? '127.0.0.1'}:${config.port ?? 8787}`;
+const BASE = resolveApiBase(config);
 const buyerPk = config.signers.buyer.publicKey();
 const sellerPk = config.signers.seller.publicKey();
+
+interface JobTxHashes {
+  create?: string;
+  fund?: string;
+  deliver?: string;
+  approve?: string;
+  autoRelease?: string;
+  dispute?: string;
+  resolve?: string;
+  cancel?: string;
+  expire?: string;
+}
 
 interface Job {
   id: number;
@@ -33,38 +39,62 @@ interface Job {
   deadline: number;
   challengeWindow: number;
   arbiter: string;
+  specHash: string;
   spec: string | null;
   state: string;
   createdAt: number;
-  fundedAt: number | null;
-  deliveredAt: number | null;
+  fundedAt: number;
+  deliveredAt: number;
+  resolvedAt: number;
   deliveryHash: string | null;
   receiptHash: string | null;
   disputeReasonHash: string | null;
-  resolvedAt: number | null;
+  disputeReason: string | null;
   buyerRefundBps: number;
   buyerRefund: string | null;
   sellerPayout: string | null;
-  tx: { create: string; fund: string | null; deliver: string | null; approve: string | null; resolve: string | null; cancel: string | null; expire: string | null };
+  tx: JobTxHashes;
   label: string | null;
   seeded: boolean;
   updatedAt: number;
 }
 
-interface JobDetail extends Job {
-  // same as Job
+interface ActionResponse {
+  success: boolean;
+  jobId: number;
+  hash: string;
+  txHash: string;
+  ledger: number;
+  state: string;
 }
 
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...init.headers },
-    ...init,
-  });
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`API ${res.status} ${path}: ${txt}`);
-  }
-  return (await res.json()) as T;
+interface CreateJobResponse {
+  success: boolean;
+  jobId: number;
+  id: number;
+  hash: string;
+  txHash: string;
+  ledger: number;
+  job: Job;
+}
+
+interface ReceiptRow {
+  id: string;
+  kind: string;
+  jobId: number | null;
+  payloadHash: string | null;
+  receiptHash: string;
+  signature: string | null;
+  signer: string | null;
+  receiptJson: string | null;
+  txHash: string | null;
+  verified: boolean;
+  createdAt: number;
+}
+
+async function getJob(jobId: number): Promise<Job> {
+  const detail = await apiJson<{ success: boolean; job: Job }>(BASE, `/api/jobs/${jobId}`);
+  return detail.job;
 }
 
 async function main(): Promise<void> {
@@ -72,113 +102,105 @@ async function main(): Promise<void> {
   console.log(`Buyer key: ${buyerPk}`);
   console.log(`Seller key: ${sellerPk}\n`);
 
-  // --- 1. Create job ---
+  const health = await apiJson<{ hasLiveDeployment: boolean; network: string }>(BASE, '/api/health');
+  if (!health.hasLiveDeployment) throw new Error('Backend has no live testnet deployment configured.');
+  console.log(`Health: network=${health.network}, liveDeployment=true\n`);
+
+  // 1. Create job
   console.log('Step 1: Creating job...');
-  const create = await api<{ jobId: number; job: Job }>('/api/jobs', {
+  const create = await apiJson<CreateJobResponse>(BASE, '/api/jobs', {
     method: 'POST',
     body: JSON.stringify({
       buyer: buyerPk,
       seller: sellerPk,
       token: config.token.contractId,
-      amount: '10000',                    // 0.001 TUSD (7 decimals)
-      deadline: Math.floor(Date.now() / 1000) + 3600,  // 1h from now
-      challengeWindow: 300,               // 5 min
+      amount: '10000',
+      deadline: Math.floor(Date.now() / 1000) + 3600,
+      challengeWindow: 300,
       spec: 'TrustLayer buyer agent demo',
     }),
   });
   const job = create.job;
-  console.log(`  Created job #${job.id}, state: ${job.state}`);
-  console.log(`  tx: create=${job.tx.create}, label: ${job.label}`);
+  console.log(`  Created job #${job.id}, state: ${job.state}, tx: ${create.txHash}`);
 
-  // --- 2. Fund job ---
+  // 2. Fund job (policy preflight enforced server-side)
   console.log('\nStep 2: Funding job...');
-  const fund = await api<{ success: boolean; job: Job; hash: string | null }>(`/api/jobs/${job.id}/fund`, {
-    method: 'POST',
-  });
-  console.log(`  Fund result: success=${fund.success}, state: ${fund.job.state}`);
-  if (fund.hash) console.log(`  fund tx hash: ${fund.hash}`);
-  if (fund.job.state !== 'Funded') {
-    console.error(`  ERROR: job not in Funded state, it is: ${fund.job.state}`);
-    process.exit(1);
-  }
+  const fund = await apiJson<ActionResponse>(BASE, `/api/jobs/${job.id}/fund`, { method: 'POST' });
+  console.log(`  Fund result: success=${fund.success}, state=${fund.state}, tx: ${fund.txHash}`);
+  if (fund.state !== 'Funded') throw new Error(`Job not Funded after fund(): ${fund.state}`);
 
-  // --- 3. Poll for delivery ---
+  // 3. Poll for delivery
   console.log('\nStep 3: Polling for delivery (up to 60s)...');
-  let attempts = 0;
+  let latestJob: Job | null = null;
   let delivered = false;
-  while (attempts < 12) {
-    const detail = await api<JobDetail>(`/api/jobs/${job.id}`);
-    console.log(`  attempt ${attempts + 1}: state = ${detail.job.state}`);
-    if (detail.job.state === 'Delivered') {
-      console.log('  ✅ Job delivered!');
+  for (let attempt = 1; attempt <= 12; attempt += 1) {
+    latestJob = await getJob(job.id);
+    console.log(`  attempt ${attempt}: state = ${latestJob.state}`);
+    if (latestJob.state === 'Delivered') {
       delivered = true;
       break;
     }
-    if (detail.job.state === 'Released' || detail.job.state === 'Refunded') {
-      console.log(`  ⚠️  Job in terminal state: ${detail.job.state}`);
-      delivered = false;
-      break;
+    if (isTerminalJobState(latestJob.state)) {
+      throw new Error(`Job reached terminal state before delivery: ${latestJob.state}`);
     }
-    if (detail.job.state !== 'Created' && detail.job.state !== 'Funded') {
-      console.log(`  ⏳ Unknown state, continuing...`);
-    }
-    attempts++;
-    await new Promise(r => setTimeout(r, 5000));
+    await new Promise((resolve) => setTimeout(resolve, 5000));
   }
+  if (!delivered || !latestJob) throw new Error('Timed out waiting for Delivered state.');
 
-  if (!delivered) {
-    console.error('  ❌ Timeout: did not reach Delivered state within 60s');
-    process.exit(1);
-  }
-
-  // --- 4. Fetch receipts ---
+  // 4. Fetch and verify the signed delivery receipt
   console.log('\nStep 4: Fetching receipts...');
-  const receipts = await api<{ receipts: Array<{ id: string; kind: string; job_id?: number; payer: string; payee: string; amount: string; token: string; payload_hash: string; receipt_hash: string; signature: string; signer: string; canonical: string; receipt_json: string; tx_hash: string; verified: number; created_at: number } }>>(`/api/jobs/${job.id}/receipts`);
-  const deliverRow = receipts.receipts.find((r: any) => r.kind === 'escrow' && r.receipt_json && r.receipt_json.includes('deliver'));
-  if (!deliverRow) {
-    console.error('  ❌ No deliver receipt found');
-    process.exit(1);
-  }
-  console.log(`  Found deliver receipt id=${deliverRow.id}, verified=${deliverRow.verified}`);
+  const receipts = await apiJson<{ success: boolean; receipts: ReceiptRow[] }>(BASE, `/api/jobs/${job.id}/receipts`);
+  const deliverRow =
+    receipts.receipts.find((r) => r.id === escrowDeliverReceiptId(job.id)) ??
+    receipts.receipts.find((r) => r.receiptJson !== null);
+  if (!deliverRow || !deliverRow.receiptJson) throw new Error('No signed deliver receipt found.');
+  console.log(`  Found deliver receipt id=${deliverRow.id}, verified=${deliverRow.verified}, tx=${deliverRow.txHash}`);
 
-  // --- 5. Verify receipt structure ---
-  console.log('\nStep 5: Verifying receipt...');
-  const verify: VerificationResult = await verifyReceipt(deliverRow.receipt_json!, {
+  console.log('\nStep 5: Verifying receipt signature + on-chain binding...');
+  const verify: VerificationResult = verifyReceiptJson(deliverRow.receiptJson, {
     job: {
-      buyer: detail.job.buyer,
-      seller: detail.job.seller,
-      amount: BigInt(detail.job.amount),
-      token: detail.job.token,
-      specHash: detail.job.specHash || '',
-      deliveryHash: detail.job.deliveryHash || '',
-      receiptHash: detail.job.receiptHash || '',
-      deliveredAt: detail.job.deliveredAt || 0,
+      buyer: latestJob.buyer,
+      seller: latestJob.seller,
+      amount: latestJob.amount,
+      token: latestJob.token,
+      specHash: latestJob.specHash,
+      deliveryHash: latestJob.deliveryHash,
+      receiptHash: latestJob.receiptHash,
+      deliveredAt: latestJob.deliveredAt,
     },
   });
-  if (!verify.valid) {
-    console.error(`  ❌ Receipt verification failed: ${JSON.stringify(verify.errors)}`);
-    process.exit(1);
-  }
-  console.log(`  ✅ Receipt verification PASSED`);
-  verify.errors?.forEach((e: string) => console.log(`     - ${e}`));
+  if (!verify.valid) throw new Error(`Receipt verification failed: ${verify.errors.join('; ')}`);
+  console.log('  Receipt verification PASSED');
+  console.log(`  canonical hash: ${verify.checks.computedReceiptHash}`);
 
-  // --- 6. Approve job ---
+  // 6. Approve and release escrow
   console.log('\nStep 6: Approving job...');
-  const approve = await api<{ success: boolean; job: Job }>(`/api/jobs/${job.id}/approve`, {
-    method: 'POST',
-  });
-  console.log(`  Approve result: success=${approve.success}, job.state=${approve.job.state}`);
-  if (approve.job.state !== 'Released') {
-    console.error(`  ❌ Job not in Released state, it is: ${approve.job.state}`);
-    process.exit(1);
-  }
-  console.log(`  ✅ Job #${job.id} is now RELEASED`);
+  const approve = await apiJson<ActionResponse>(BASE, `/api/jobs/${job.id}/approve`, { method: 'POST' });
+  console.log(`  Approve result: success=${approve.success}, state=${approve.state}, tx: ${approve.txHash}`);
+  if (approve.state !== 'Released') throw new Error(`Job not Released after approve(): ${approve.state}`);
 
-  console.log('\n🎉 Buyer agent complete — all steps succeeded ✅');
-  process.exit(0);
+  console.log(`\nBuyer agent complete — job #${job.id} Released`);
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        jobId: job.id,
+        state: approve.state,
+        tx: {
+          create: create.txHash,
+          fund: fund.txHash,
+          deliver: deliverRow.txHash,
+          approve: approve.txHash,
+        },
+        receiptHash: verify.checks.computedReceiptHash,
+      },
+      null,
+      2,
+    ),
+  );
 }
 
-main().catch((e) => {
-  console.error('❌ buyer agent failed:', (e as Error).message);
+main().catch((err) => {
+  console.error('buyer agent failed:', err instanceof Error ? err.message : String(err));
   process.exit(1);
 });

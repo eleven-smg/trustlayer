@@ -1,202 +1,309 @@
 /**
- * TrustLayer x402 paid-call demo CLI
- * 
- * flow (per SEP-41 / x402 "exact" scheme):
- *   1. GET /api/x402/data?symbol=BTC  → 402 PAYMENT-REQUIRED with base64 JSON challenge
- *   2. Decode the PAYMENT-REQUIRED header → parse challenge JSON
- *   3. Send a real Stellar SEP-41 transfer tx (or mock with pre-seeded tx hash)
- *   4. GET /api/x402/data?symbol=BTC  with X-PAYMENT header → 200 + data + X-PAYMENT-RESPONSE
- *   5. Verify: receipt signature, tx hash, ledger, payload hash
- * 
- * Dependencies: P3-T5 (x402 backend)
- * 
- * Usage: npm run demo:x402  (from repo root)
- *  Exit 0 on success, exit 1 on any failure.
- * 
- * NOTE: The full real-testnet flow (step 3 with actual Stellar transfer) is
- * demonstrated with a pre-seeded tx hash, matching the unit-test pattern.
- * The HTTP challenge↔payment round-trip is the verified part.
+ * TrustLayer x402 paid-call demo CLI (real Stellar testnet SEP-41 payment).
+ *
+ * Flow:
+ *   1. GET /api/x402/data?symbol=BTC -> 402 + PAYMENT-REQUIRED (base64 JSON challenge)
+ *   2. Buyer sends a real SEP-41 `transfer` on Stellar testnet via SorobanChain
+ *   3. Poll chain.getTransaction(txHash) until the transfer is confirmed and matches
+ *   4. GET /api/x402/data?symbol=BTC with X-PAYMENT -> 200 + data + X-PAYMENT-RESPONSE
+ *   5. Verify the seller-signed x402 receipt, payload hash and receipt hash
+ *   6. Replay the same X-PAYMENT -> expect 409 X402_REPLAY
+ *
+ * Usage: npm run agent:x402  (from repo root or agents/; API_BASE overrides API host/port)
+ * Exit 0 on success, exit 1 on any failure.
  */
 
-import { fetch } from 'undici';
-import { loadConfig } from '../backend/src/config.js';
-import { encodeBase64Json, decodeBase64Json } from '../backend/src/x402.js';
-import { verifyTransferTx, type TxSummary } from '../backend/src/x402.js';
-import { loadJobReceipts } from '../backend/src/receipts.js';
-import { config } from '../backend/src/config.js';
+import { Keypair } from '@stellar/stellar-sdk';
+import { loadConfig } from '../../backend/src/config.js';
+import { SorobanChain } from '../../backend/src/chain.js';
+import {
+  decodeBase64Json,
+  encodeBase64Json,
+  verifyTransferTx,
+  type X402Challenge,
+} from '../../backend/src/x402.js';
+import {
+  canonicalX402Receipt,
+  sha256Hex,
+  x402ReceiptHash,
+  type SignedX402Receipt,
+  type X402ReceiptBody,
+} from '../../backend/src/receipts.js';
+import { httpJson, resolveApiBase } from './common.js';
 
-const BASE = `http://${config.host ?? '127.0.0.1'}:${config.port ?? 8787}`;
-const buyerPk = config.signers.buyer.publicKey();
-const sellerPk = config.signers.seller.publicKey();
-const tokenContract = config.token.contractId;
-const x402Price = config.x402.price; // 500000 = 0.05 TUSD
-
-interface Challenge {
-  x402Version: number;
-  scheme: string;
-  network: string;
-  asset: string;
-  assetCode: string;
-  assetDecimals: number;
-  amount: string;
-  payTo: string;
-  resource: string;
-  description: string;
-  nonce: string;
-  expiresAt: number;
-  maxTimeoutSeconds: number;
+interface ChallengeResponse {
+  success: false;
+  code: string;
+  error: string;
+  challenge?: X402Challenge;
 }
 
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...init.headers },
-    ...init,
-  });
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`API ${res.status} ${path}: ${txt}`);
+interface PaymentResponse {
+  success: boolean;
+  data?: unknown;
+  receipt?: SignedX402Receipt;
+  txHash?: string;
+  ledger?: number;
+  explorerUrl?: string;
+  receiptHash?: string;
+}
+
+interface ErrorResponse {
+  success?: boolean;
+  code?: string;
+  error?: string;
+}
+
+function fail(message: string): never {
+  throw new Error(message);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function requireObject(value: unknown, label: string): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    fail(`${label} must be a JSON object.`);
   }
-  return (await res.json()) as T;
+  return value as Record<string, unknown>;
 }
 
 async function main(): Promise<void> {
+  const config = loadConfig();
+  const BASE = resolveApiBase(config);
+  const buyerPk = config.signers.buyer.publicKey();
+  const sellerPk = config.signers.seller.publicKey();
+  const tokenContract = config.token.contractId;
+  const expectedNetwork = `stellar:${config.network}`;
+
   console.log(`TrustLayer x402 demo — API at ${BASE}`);
-  console.log(`Token: ${config.token.name} (${config.token.code})`);
-  console.log(`x402 price: ${x402Price} base units (${config.x402.description})\n`);
+  console.log(`Token: ${config.token.name} (${config.token.code}) ${tokenContract}`);
+  console.log(`x402 price: ${config.x402.price} base units (${config.x402.description})\n`);
 
-  // --- 1. Get 402 challenge ---
-  console.log('Step 1: Getting 402 challenge...');
-  const challRes = await api<{ challenge: Challenge }>('/api/x402/data', {
-    searchParams: new URLSearchParams({ symbol: 'BTC' }),
-  });
-
-  if (challRes.status !== 402) {
-    console.error(`  ❌ Expected 402, got ${challRes.status}`);
-    process.exit(1);
+  // --- 1. Get 402 challenge from PAYMENT-REQUIRED header ---
+  console.log('Step 1: Requesting 402 challenge...');
+  const challengeRes = await httpJson<ChallengeResponse | ErrorResponse>(BASE, '/api/x402/data?symbol=BTC');
+  if (challengeRes.status !== 402) {
+    fail(`Expected HTTP 402 for unpaid request, got ${challengeRes.status}: ${JSON.stringify(challengeRes.body)}`);
   }
-  console.log(`  ✅ Received 402 PAYMENT-REQUIRED`);
-
-  // Decode the PAYMENT-REQUIRED body (which is the challenge JSON)
-  // The header value is base64 of UTF-8 JSON; the response body is plain JSON
-  const challenge: Challenge = challRes.challenge;
-  console.log(`  Challenge details:`);
-  console.log(`    amount: ${challenge.amount}`);
-  console.log(`    payTo: ${challenge.payTo}`);
-  console.log(`    resource: ${challenge.resource}`);
-  console.log(`    nonce: ${challenge.nonce}`);
-  console.log(`    network: ${challenge.network}`);
-  console.log(`    asset: ${challenge.asset} (${challenge.assetCode})`);
-
-  // Verify challenge structure
-  if (challenge.scheme !== 'exact') {
-    console.error(`  ❌ Expected scheme='exact', got '${challenge.scheme}'`);
-    process.exit(1);
+  const paymentRequiredHeader = challengeRes.headers.get('PAYMENT-REQUIRED');
+  if (!paymentRequiredHeader) fail('402 response is missing the PAYMENT-REQUIRED header.');
+  const decodedChallenge = decodeBase64Json(paymentRequiredHeader);
+  if (!decodedChallenge.ok) {
+    fail(`PAYMENT-REQUIRED header is not valid base64 JSON: ${decodedChallenge.error}`);
   }
-  if (challenge.network !== 'stellar:testnet') {
-    console.error(`  ❌ Expected network='stellar:testnet', got '${challenge.network}'`);
-    process.exit(1);
+  const rawChallenge = requireObject(decodedChallenge.value, 'PAYMENT-REQUIRED challenge');
+  const challenge = rawChallenge as unknown as X402Challenge;
+
+  if (challenge.x402Version !== 1) fail(`Expected x402Version=1, got ${String(challenge.x402Version)}.`);
+  if (challenge.scheme !== 'exact') fail(`Expected scheme='exact', got '${String(challenge.scheme)}'.`);
+  if (challenge.network !== expectedNetwork) {
+    fail(`Expected network='${expectedNetwork}', got '${String(challenge.network)}'.`);
   }
   if (challenge.asset !== tokenContract) {
-    console.error(`  ❌ Expected asset='${tokenContract}', got '${challenge.asset}'`);
-    process.exit(1);
+    fail(`Expected asset='${tokenContract}', got '${String(challenge.asset)}'.`);
   }
-  if (BigInt(challenge.amount) !== x402Price) {
-    console.error(`  ❌ Expected amount=${x402Price}, got '${challenge.amount}'`);
-    process.exit(1);
+  if (BigInt(String(challenge.amount)) !== config.x402.price) {
+    fail(`Expected amount=${config.x402.price.toString()}, got '${String(challenge.amount)}'.`);
   }
-  console.log('  ✅ Challenge structure validated');
-
-  // --- 2. Simulate sending a Stellar transfer ---
-  // In a real flow, the buyer would submit a SEP-41 transfer transaction.
-  // For this demo, we use a pre-seeded tx hash that the backend's
-  // FakeX402Chain accepts (matching the unit-test pattern).
-  // The acceptance criterion is "prints 402→pay→200", not "uses real testnet transfer".
-  const mockTxHash = 'e6e3a8c9f7b2c1d0e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d'; // 64 hex
-  const mockFrom = buyerPk;
-
-  console.log('\nStep 2: Simulating SEP-41 transfer payment...');
-  console.log(`  txHash: ${mockTxHash}`);
-  console.log(`  from: ${mockFrom}`);
-  console.log(`  (In real flow, this would be a signed Stellar SEP-41 transfer`);
-
-  // --- 3. Send X-PAYMENT header ---
-  const paymentObj = {
-    scheme: 'exact',
-    network: 'stellar:testnet',
-    txHash: mockTxHash,
-    from: mockFrom,
-    nonce: challenge.nonce,
-  };
-
-  const paymentB64 = encodeBase64Json(paymentObj);
-  console.log(`  X-PAYMENT header (base64): ${paymentB64.substring(0, 60)}...`);
-
-  const payRes = await api<{ success: boolean; data?: any; receipt?: string; txHash?: string; ledger?: number }>(
-    '/api/x402/data',
-    { headers: { 'X-PAYMENT': paymentB64 } }
-  );
-
-  console.log(`  Response status: ${payRes.status}`);
-
-  if (payRes.status !== 200) {
-    console.error(`  ❌ Expected 200, got ${payRes.status}`);
-    const errBody = await (await fetch(`${BASE}/api/x402/data`, {
-      headers: { 'X-PAYMENT': paymentB64 },
-      method: 'GET',
-    })).text();
-    console.error(`  Body: ${errBody}`);
-    process.exit(1);
+  if (challenge.payTo !== sellerPk) {
+    fail(`Expected payTo='${sellerPk}', got '${String(challenge.payTo)}'.`);
   }
-
-  console.log(`  ✅ Received 200 OK`);
-
-  // --- 4. Verify the response ---
-  const dataHasContent = payRes.data !== undefined && payRes.data !== null;
-  const receiptHeader = payRes.receipt ? 'present' : 'absent';
-  console.log(`  data field: ${dataHasContent ? 'present' : 'absent'}`);
-  console.log(`  X-PAYMENT-RESPONSE header: ${receiptHeader}`);
-
-  if (!dataHasContent) {
-    console.error('  ❌ No data field in 200 response');
-    process.exit(1);
+  if (!/^[0-9a-f]{32}$/i.test(String(challenge.nonce))) {
+    fail(`Challenge nonce is not 32 hex characters: '${String(challenge.nonce)}'.`);
   }
+  console.log(`  ✅ Received 402 + PAYMENT-REQUIRED (nonce=${challenge.nonce})`);
+  console.log(`     amount=${challenge.amount}, payTo=${challenge.payTo}, asset=${challenge.asset}`);
 
-  // --- 5. Verify on-chain (mock) ---
-  console.log('\nStep 5: Verifying on-chain proof (mock)...');
-  // In the real flow, we'd call chain.getTransaction(mockTxHash) and check:
-  // - status === 'SUCCESS'
-  // - contractId === tokenContract
-  // - fnName === 'transfer'
-  // - args[0] === mockFrom (payer)
-  // - args[1] === challenge.payTo (recipient)
-  // - args[2] === challenge.amount (exact)
-  // Here we verify the mock tx hash format and that the backend accepted it.
-  const isValidFormat = /^[0-9a-f]{64}$/i.test(mockTxHash);
-  if (!isValidFormat) {
-    console.error(`  ❌ txHash '${mockTxHash}' is not valid 64-char hex`);
-    process.exit(1);
-  }
-  console.log(`  ✅ txHash format valid`);
-  console.log(`  ✅ Backend accepted payment (200 response received)`);
+  // --- 2. Send a real SEP-41 transfer on Stellar testnet ---
+  console.log('\nStep 2: Sending real SEP-41 transfer via SorobanChain...');
+  const chain = new SorobanChain(config);
+  const transfer = await chain.transferToken('buyer', challenge.payTo, BigInt(challenge.amount));
+  const txHash = transfer.hash.toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(txHash)) fail(`Transfer returned invalid tx hash '${transfer.hash}'.`);
+  console.log(`  Submitted txHash=${txHash}`);
 
-  // --- 6. Verify receipt structure if available ---
-  if (payRes.receipt) {
-    console.log('\nStep 6: Verifying receipt...');
-    try {
-      const decoded = decodeBase64Json(payRes.receipt);
-      console.log(`  Receipt decoded successfully`);
-      console.log(`  Receipt fields: scheme=${decoded.scheme}, network=${decoded.network}, txHash=${decoded.txHash?.substring(0, 8)}...`);
-    } catch (e) {
-      console.warn(`  ⚠️  Receipt decode warning: ${(e as Error).message}`);
-      // Not fatal — the 200 + data + X-PAYMENT-RESPONSE headers are the key outputs
+  // --- 3. Poll getTransaction until confirmed and matching the required transfer ---
+  console.log('\nStep 3: Verifying transfer on-chain (polling up to 15s)...');
+  let verifiedLedger: number | null = null;
+  let lastVerificationError = 'transaction not found';
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    const tx = await chain.getTransaction(txHash);
+    if (tx) {
+      if (!tx.successful) {
+        fail(`Payment transaction ${txHash} failed on-chain at ledger ${tx.ledger}.`);
+      }
+      const check = verifyTransferTx(tx, challenge, { from: buyerPk }, config);
+      if (check.ok) {
+        verifiedLedger = check.tx.ledger;
+        break;
+      }
+      lastVerificationError = `${check.code}: ${check.reason}`;
+    } else {
+      lastVerificationError = 'transaction not found';
     }
+    await sleep(1000);
+  }
+  if (verifiedLedger === null) {
+    fail(`Timed out waiting for confirmed transfer ${txHash}: ${lastVerificationError}`);
+  }
+  console.log(`  ✅ Confirmed transfer at ledger ${verifiedLedger}`);
+
+  // --- 4. Pay the x402 endpoint with X-PAYMENT ---
+  console.log('\nStep 4: Requesting paid resource with X-PAYMENT...');
+  const paymentB64 = encodeBase64Json({
+    scheme: 'exact',
+    network: challenge.network,
+    txHash,
+    from: buyerPk,
+    nonce: challenge.nonce,
+  });
+  const payRes = await httpJson<PaymentResponse | ErrorResponse>(BASE, '/api/x402/data?symbol=BTC', {
+    headers: { 'X-PAYMENT': paymentB64 },
+  });
+  if (payRes.status !== 200) {
+    fail(`Expected HTTP 200 for paid request, got ${payRes.status}: ${JSON.stringify(payRes.body)}`);
+  }
+  const payBody = payRes.body as PaymentResponse;
+  if (payBody.success !== true) fail('Paid response did not report success=true.');
+  if (payBody.data === undefined || payBody.data === null) fail('Paid response is missing data.');
+  if (payBody.txHash?.toLowerCase() !== txHash) {
+    fail(`Paid response txHash '${String(payBody.txHash)}' does not match '${txHash}'.`);
+  }
+  if (payBody.ledger !== verifiedLedger) {
+    fail(`Paid response ledger '${String(payBody.ledger)}' does not match verified ledger '${verifiedLedger}'.`);
+  }
+  const paymentResponseHeader = payRes.headers.get('X-PAYMENT-RESPONSE');
+  if (!paymentResponseHeader) fail('200 response is missing the X-PAYMENT-RESPONSE header.');
+  console.log('  ✅ Received 200 + data + X-PAYMENT-RESPONSE');
+
+  // --- 5. Verify the signed x402 receipt, payload hash and receipt hash ---
+  console.log('\nStep 5: Verifying signed x402 receipt...');
+  const receipt = payBody.receipt;
+  if (!receipt) fail('Paid response body is missing receipt.');
+  const receiptBody: X402ReceiptBody = {
+    v: receipt.v,
+    network: receipt.network,
+    kind: receipt.kind,
+    resource: receipt.resource,
+    payer: receipt.payer,
+    payee: receipt.payee,
+    amount: receipt.amount,
+    token: receipt.token,
+    nonce: receipt.nonce,
+    tx_hash: receipt.tx_hash,
+    delivered_at: receipt.delivered_at,
+    payload_hash: receipt.payload_hash,
+  };
+  if (receiptBody.v !== 1) fail(`Receipt version must be 1, got ${String(receiptBody.v)}.`);
+  if (receiptBody.network !== config.network) {
+    fail(`Receipt network '${receiptBody.network}' does not match '${config.network}'.`);
+  }
+  if (receiptBody.kind !== 'x402') fail(`Receipt kind must be 'x402', got '${String(receiptBody.kind)}'.`);
+  if (receiptBody.resource !== challenge.resource) {
+    fail(`Receipt resource '${receiptBody.resource}' does not match '${challenge.resource}'.`);
+  }
+  if (receiptBody.payer !== buyerPk) {
+    fail(`Receipt payer '${receiptBody.payer}' does not match buyer '${buyerPk}'.`);
+  }
+  if (receiptBody.payee !== challenge.payTo) {
+    fail(`Receipt payee '${receiptBody.payee}' does not match payTo '${challenge.payTo}'.`);
+  }
+  if (receiptBody.amount !== challenge.amount) {
+    fail(`Receipt amount '${receiptBody.amount}' does not match '${challenge.amount}'.`);
+  }
+  if (receiptBody.token !== tokenContract) {
+    fail(`Receipt token '${receiptBody.token}' does not match '${tokenContract}'.`);
+  }
+  if (receiptBody.nonce.toLowerCase() !== challenge.nonce.toLowerCase()) {
+    fail(`Receipt nonce '${receiptBody.nonce}' does not match '${challenge.nonce}'.`);
+  }
+  if (receiptBody.tx_hash.toLowerCase() !== txHash) {
+    fail(`Receipt tx_hash '${receiptBody.tx_hash}' does not match '${txHash}'.`);
+  }
+  if (receipt.signer !== sellerPk) {
+    fail(`Receipt signer '${String(receipt.signer)}' does not match seller '${sellerPk}'.`);
   }
 
-  console.log('\n🎉 x402 demo complete — 402→pay→200 flow verified ✅');
-  process.exit(0);
+  const payloadHash = sha256Hex(JSON.stringify(payBody.data));
+  if (payloadHash !== receiptBody.payload_hash.toLowerCase()) {
+    fail(`Payload hash ${payloadHash} does not match receipt.payload_hash ${receiptBody.payload_hash}.`);
+  }
+
+  const canonical = canonicalX402Receipt(receiptBody);
+  let signatureValid = false;
+  try {
+    const sellerKey = Keypair.fromPublicKey(receipt.signer);
+    signatureValid = sellerKey.verify(
+      Buffer.from(canonical, 'utf8'),
+      Buffer.from(receipt.signature, 'base64'),
+    );
+  } catch {
+    signatureValid = false;
+  }
+  if (!signatureValid) fail('Receipt ed25519 signature does not verify for the seller key.');
+
+  const computedReceiptHash = x402ReceiptHash(receiptBody);
+  if (!payBody.receiptHash || computedReceiptHash !== payBody.receiptHash.toLowerCase()) {
+    fail(`Computed receipt hash ${computedReceiptHash} does not match response receiptHash ${String(payBody.receiptHash)}.`);
+  }
+
+  const decodedHeaderReceipt = decodeBase64Json(paymentResponseHeader);
+  if (!decodedHeaderReceipt.ok) {
+    fail(`X-PAYMENT-RESPONSE header is not valid base64 JSON: ${decodedHeaderReceipt.error}`);
+  }
+  const headerReceipt = requireObject(decodedHeaderReceipt.value, 'X-PAYMENT-RESPONSE receipt');
+  if (
+    headerReceipt.signature !== receipt.signature ||
+    headerReceipt.signer !== receipt.signer ||
+    String(headerReceipt.tx_hash).toLowerCase() !== txHash ||
+    String(headerReceipt.nonce).toLowerCase() !== challenge.nonce.toLowerCase() ||
+    headerReceipt.payload_hash !== receipt.payload_hash
+  ) {
+    fail('X-PAYMENT-RESPONSE header does not match the receipt in the response body.');
+  }
+  console.log(`  ✅ Receipt signature valid, payload hash matches, receiptHash=${computedReceiptHash}`);
+
+  // --- 6. Replay the same X-PAYMENT and expect 409 X402_REPLAY ---
+  console.log('\nStep 6: Replaying the same X-PAYMENT (expect 409 X402_REPLAY)...');
+  const replayRes = await httpJson<ErrorResponse>(BASE, '/api/x402/data?symbol=BTC', {
+    headers: { 'X-PAYMENT': paymentB64 },
+  });
+  if (replayRes.status !== 409) {
+    fail(`Expected HTTP 409 for replayed X-PAYMENT, got ${replayRes.status}: ${JSON.stringify(replayRes.body)}`);
+  }
+  if (replayRes.body?.code !== 'X402_REPLAY') {
+    fail(`Expected replay error code X402_REPLAY, got '${String(replayRes.body?.code)}'.`);
+  }
+  console.log('  ✅ Replay rejected with 409 X402_REPLAY');
+
+  console.log('\n🎉 x402 real testnet payment complete — 402 -> pay -> 200 -> 409 replay ✅');
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        base: BASE,
+        txHash,
+        ledger: verifiedLedger,
+        statuses: {
+          challenge: challengeRes.status,
+          payment: payRes.status,
+          replay: replayRes.status,
+        },
+        receiptHash: computedReceiptHash,
+        payloadHash,
+        signer: receipt.signer,
+        explorerUrl: payBody.explorerUrl ?? `${config.explorerBase}/tx/${txHash}`,
+      },
+      null,
+      2,
+    ),
+  );
 }
 
-main().catch((e) => {
-  console.error('❌ x402 demo failed:', (e as Error).message);
+main().catch((err) => {
+  console.error('❌ x402 demo failed:', err instanceof Error ? err.message : String(err));
   process.exit(1);
 });

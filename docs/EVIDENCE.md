@@ -236,3 +236,40 @@ Bad job hashes: `specHash=9d15dd2f7a0291939ded3881057675425cfccff42cb41da4b6d8f6
 ### Smoke script
 
 `scripts/smoke-e2e.ts` exited 0 with **44/44 passed, 0 failed**. Checks include: health live deployment; exactly one good and one bad marker job; API states Released/Refunded; all create/fund/deliver/autoRelease and create/fund/deliver/dispute/resolve tx hashes present; bad job `deliveryHash != specHash` and `buyerRefundBps === 10000`; independent on-chain verification via `SorobanChain.getJob` confirming job 8 `Released`, job 10 `Refunded`, API state == chain state, on-chain spec/delivery hashes match API, on-chain `buyerRefundBps === 10000`; receipts (4 for good, 5 for bad) and timeline events (4/5) returned by API; buyer policy exists on-chain with `allowlistOnly=true`, `paused=false`, `perTxCap >= amount`; seller allowlisted on-chain.
+
+## 11. P3-T6 — Agent CLIs (buyer + seller) + real x402 paid-call demo
+
+Date: 2026-12-29 (UTC). Real backend API and real Stellar testnet transactions. Logs/evidence: `C:\Users\Devine\AppData\Local\Temp\opencode\p3t6-repo\` (repo agent run job 13), `C:\Users\Devine\AppData\Local\Temp\opencode\p3t6-x402\demo.log` (x402 demo), `C:\Users\Devine\AppData\Local\Temp\opencode\p3t6-proof\evidence.json` (earlier job 12 capture).
+
+### Code fixes and checks
+
+- Fixed relative import prefix in `agents/src/common.ts`, `agents/src/buyer.ts`, `agents/src/seller.ts` (`../backend/src/...` resolved to the non-existent `agents/backend/src/...`; now `../../backend/src/...`). `agents/src/x402-demo.ts` now performs a real SEP-41 transfer via `SorobanChain.transferToken` instead of using a mocked tx hash.
+- `agents/` `npx tsc -p tsconfig.json --noEmit` -> exit 0.
+- `agents/` `npx tsx --test test/*.test.ts` -> tests 4, pass 4, fail 0.
+
+### x402 paid-call demo (`npm run demo:x402`)
+
+Run against isolated backend port 8798 with `API_BASE=http://127.0.0.1:8798` -> exit 0:
+
+| Step | Result |
+| --- | --- |
+| Unpaid `GET /api/x402/data?symbol=BTC` | 402 + `PAYMENT-REQUIRED` challenge (nonce `bd11b52669d872f1495c4c245608f9ba`) |
+| Real buyer -> seller TUSD transfer | tx `1270e25fa217acaad72cb334292e0c3672cbba18043dd68cdae612d6e6155ce1`, ledger `6498609`, verified `SUCCESS` + `transfer` invoke match |
+| Paid GET with `X-PAYMENT` | 200 + data + `X-PAYMENT-RESPONSE`; receipt signature valid, payload hash `5913f4d2b9de7e2db08b3d742b473f0ce522a082523ae72d9acdd1b618564cfb`, receiptHash `2c6fdcb2dcd61739f65ab5fd36f1e39dc0452068d02ce30abaf62a9a5fbd6f69` |
+| Replay same `X-PAYMENT` | 409 `X402_REPLAY` |
+
+### Buyer + seller agents (`npm run agent:seller` + `npm run agent:buyer`)
+
+Run from the repo against isolated backend port 8799 (fresh temp DB):
+
+- Seller agent polled `/api/jobs`, found funded job **#13**, delivered payload `TrustLayer delivery job 13`, verified the seller-signed receipt (`ok: true`, state `Delivered`).
+- Buyer agent exited **0**: created job #13, funded it, polled until `Delivered`, fetched `escrow:13:deliver` (`verified=true`), verified signature + on-chain binding, then approved -> `Released`.
+
+| Step | Tx hash | Ledger | RPC |
+| --- | --- | --- | --- |
+| create | `c8d75526bec42a3145f4ee1ee492486e4941a66045035e7505b1b4fc2c5a4ede` | 6498699 | SUCCESS |
+| fund | `2d403761d02bcbbbf9bebe2471a1e736e093b7fc53dd2d0600e047f31fc6bbc9` | 6498700 | SUCCESS |
+| deliver | `6f4cd7dbfb8f6ab83e63450a3f1ad353988774896ffee95a963fcc516ed6bfd5` | 6498701 | SUCCESS |
+| approve | `9adedfb69e0ee54a076e982168e8222f43d2df2a1897497c05dcc7fb69875f66` | 6498703 | SUCCESS |
+
+Job #13 final state `Released`, `deliveryHash=ec5665120dfef749c53b2780abef9abf5fd64b4edc7cbb739b99549fce2d42a0`, `receiptHash=51975c0633da12f50140bf4f2dbc8705777e4c8e257c4108fec8b3daaa474b5b`, signer `GB4WG6ESPZQF2WOBHQ4QT6UKL4LL4CR4ABMV3XEUAXYHHH2B6B5ZLXUE`.
