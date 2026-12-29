@@ -266,9 +266,11 @@
       "depends_on": [
         "P3-T3"
       ],
-      "status": "todo",
+      "status": "done",
+      "updated_at": "2026-12-29T02:15:00Z",
       "files": [
         "backend/src/x402.ts",
+        "backend/src/routes/x402.ts",
         "backend/test/x402.test.ts"
       ]
     },
@@ -522,7 +524,7 @@
   ],
   "current_version": "v0.3",
   "current_phase": "P3",
-  "current_task": "P3-T5: x402 paywall + verifier + replay guard",
-  "last_commit": "6d031a8",
-  "updated_at": "2026-12-29"
+  "current_task": "P3-T6: Agent CLIs (buyer + seller) + x402 paid-call demo",
+  "last_commit": "277829c",
+  "updated_at": "2026-12-29T02:15:00Z"
 }
