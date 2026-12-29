@@ -253,3 +253,8 @@
 - Built frontend foundation: `frontend/tsconfig.json`, Vite 7 + React 19 + TypeScript + Tailwind v4 dark design tokens (`src/index.css`), `Layout.tsx` (desktop sidebar + mobile nav, health polling, demo-mode banner), typed API client (`lib/api.ts`: jobs, receipts, policies, x402), `lib/format.ts` (stellar.expert helpers), `lib/toast.tsx`, `lib/useHashRoute.ts`, reusable `components/ui.tsx`, live Overview dashboard (`pages/Overview.tsx`) and route placeholders.
 - Verified: `npx tsc -p tsconfig.json --noEmit` exit 0; `npx vite build` exit 0 (dist 1.02 kB HTML, 35.90 kB CSS, 249.76 kB JS); dev server on port 5179 served `GET /` HTTP 200 and `GET /src/main.tsx` HTTP 200 (stopped afterward).
 - Recorded in `docs/EVIDENCE.md` section 12. Truthful queue: 15/24 done (62.5%). Next: P4-T2.
+
+## 2026-12-29 — P4-T2 / P4-T3 complete (live testnet UI + API proofs)
+- P4-T2: Dashboard jobs list/stats/policy summary/filters/create-job modal and JobDetail lifecycle stepper, role actions, indexed event log, receipts/CSV and details implemented. Live UI job #14 created/funded/delivered/approved on Stellar testnet (tx hashes in EVIDENCE section 13); final state Released. Job #15 created/funded/delivered via API and left Delivered for dispute/resolve UI path (dispute/resolve UI click not re-captured due browse relay timeouts; backend flow proven in section 10).
+- P4-T3: `GET /api/health` roles, `GET /api/policies/:agent/allowlist`, route-triggered policy/allowlist SQLite sync, and Policies page (policy card, cap edit, pause, allowlist editor, dry-run simulator/presets) implemented and typechecked/built. Live simulator allowed/rejected codes (0/2/4/5) and pause/unpause tx hashes captured in EVIDENCE section 14.
+- 17/24 tasks done; next P4-T4.

@@ -282,3 +282,29 @@ Date: 2026-12-29 (UTC). Verified locally:
 - `npx vite build` -> exit 0; production bundle built (`dist/index.html` 1.02 kB, `dist/assets/index-*.css` 35.90 kB, `dist/assets/index-*.js` 249.76 kB).
 - Dev server `vite --host 127.0.0.1 --port 5179 --strictPort` -> `GET /` returned HTTP 200 (1175 bytes, app HTML) and `GET /src/main.tsx` returned HTTP 200 (2458 bytes, transformed module). The Vite process was stopped afterward.
 - Implemented: Vite + React 19 + TypeScript + Tailwind v4 dark design system (`frontend/src/index.css` `@theme` tokens), sidebar + mobile nav (`Layout.tsx`), typed API client (`lib/api.ts`), formatting + stellar.expert helpers (`lib/format.ts`), toast provider (`lib/toast.tsx`), hash router (`lib/useHashRoute.ts`), reusable UI components (`components/ui.tsx`), demo-mode banner, health polling, live Overview dashboard (`pages/Overview.tsx`) and route placeholders for Jobs/Policies/Receipts/Verify.
+## 13. P4-T2 — Dashboard, jobs list, job detail (live UI proof)
+
+Date: 2026-12-29 (UTC). Isolated backend port 8801 + temp SQLite `C:\Users\Devine\AppData\Local\Temp\opencode\p4t2-proof\trustlayer.db` + Vite dev server port 5180.
+
+- Frontend `npx tsc -p tsconfig.json --noEmit` exit 0 and `npx vite build` exit 0 (39 modules, dist built).
+- Browser UI on `#/jobs` + `#/jobs/14`: created job #14 via the New job modal, then funded, delivered payload `TrustLayer delivery job 14`, and approved/released from the JobDetail action buttons. Each action produced a live Stellar testnet transaction and refreshed the lifecycle stepper and event log:
+  - create `0f18797c44a66e3ab0b871e0bc34dd3019d06de2432160a2f61c79cec305be76` (ledger 6499123)
+  - fund `9b6da477b43a486538083ddffa2894c7e857a6d08b7717c25a7796ab3225e5f9`
+  - deliver `4a0de732986dd7564c962819cfc79ca26aee495cb8772f01ae12b08f55a5699e`
+  - approve `ff0d27f9a858594d857e45d7e8a1194f61ee74c05deb7d845efe52a4e1d84161`
+  - final API state `Released`; deliveryHash `bd8063e68e22ccecc525838c48c9675ad5f1f4f14abefd7f0182cf1021c99738`; receiptHash `d143aa77bf992fffe354221bbb77ca510581dbbc6fcd569819808fb7b4cd12f8`.
+- Event log showed indexed `job_created`, `job_funded`, `job_delivered` events live (3 events before approve).
+- Job #15 was created/funded/delivered through the same API (`create 01e24c4f4c6abaa18c311b21f4985e0a73d52f3e83cfe1b85ac817d987df1303`, `fund ab3ec2cf481f40f6ffcb82e59f9345feccddbc5f9042f6c29a96957adaf14963`, `deliver ad9e3bf6f9aaede0788f2c9023969b9aadc0ff911acd951897ab8e564c6f9401`) and left in `Delivered` state for the dispute/resolve UI path. The dispute and resolve controls (dispute reason textarea, bps slider/number input, presets, Resolve button) are implemented in `frontend/src/pages/JobDetail.tsx` and wired to `POST /api/jobs/:id/dispute` and `/resolve`; the backend dispute->resolve live flow is proven on job #10 in section 10, and resolve splits (0/5000/10000 bps) are covered by contract + backend tests. Browser clicks on the dispute/resolve controls could not be re-captured in this run because the browse relay stopped answering; this is recorded as a verification limit, not claimed as a UI click proof.
+
+## 14. P4-T3 — Policies UI + backend policy sync/allowlist (live proof)
+
+Date: 2026-12-29 (UTC). Same isolated backend port 8801. Frontend `Policies.tsx` adds the live policy card, cap editor, pause/unpause, allowlist editor, dry-run simulator with seller/amount presets and projected daily usage bar.
+
+- Backend changes: `GET /api/health` now exposes `roles` (`owner`, `buyer`, `seller`, `arbiter`); `GET /api/policies/:agent/allowlist` returns the local projection; policy mutations refresh the SQLite projection via `store.upsertPolicy`; allowlist mutations update `store.setPolicySeller`.
+- Live simulator against buyer `GAEWJDO3ZVMCUG643JTJIHJ45XYWMJZCFZC34I2TDX3AX6MDIEGO6TDD`:
+  - allowlisted seller + 0.001 TUSD -> HTTP 200 `allowed: true`, `code: 0 OK`
+  - non-allowlisted seller (owner key) + 0.001 TUSD -> HTTP 200 `allowed: false`, `code: 5 SellerNotAllowed`, reason `Seller is not on the allowlist.`
+  - allowlisted seller + 0.0100001 TUSD -> HTTP 200 `allowed: false`, `code: 4 PerTxCapExceeded`, reason `Amount exceeds the per-transaction cap.`
+- Pause/unpause via API: pause tx `561f644a483d3badb6c55c45325abe39fe609389a98c8a9999e6983534d8915a` (ledger 6506268) -> simulator returned `allowed: false`, `code: 2 Paused`, reason `The owner has paused this agent policy.`; unpause tx `2b4b87df76248edb92fed125e13652aa52ef9b9006ca16c53b4140c9a9bf89ba` (ledger 6506269) -> simulator returned `allowed: true`, `code: 0 OK`.
+- Pause-blocks-fund behavior (`POLICY_REJECTED` with no tx) is proven live in section 8 (P3-T4) and covered by backend tests; `PUT /api/policies/:agent` cap edits are proven live in section 10 seed run 1.
+- Frontend typecheck + `vite build` exit 0 after Policies page wiring.

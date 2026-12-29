@@ -99,6 +99,13 @@ export interface TimelineEntry {
   data: Record<string, unknown>;
 }
 
+export interface Roles {
+  owner: string;
+  buyer: string;
+  seller: string;
+  arbiter: string;
+}
+
 export interface Health {
   status: string;
   network: string;
@@ -109,6 +116,20 @@ export interface Health {
   hasLiveDeployment: boolean;
   ephemeralRoles: string[];
   indexerCursor: string | null;
+  roles: Roles;
+}
+
+export interface AllowlistEntry {
+  seller: string;
+  allowed: boolean;
+  updatedAt: number;
+}
+
+export interface PolicyMutationResult {
+  success: true;
+  hash: string;
+  ledger: number;
+  result: unknown;
 }
 
 export interface Policy {
@@ -421,22 +442,29 @@ export const api = {
   },
 
   putPolicy: (agent: string, input: PutPolicyInput) =>
-    request<{ success: true; hash: string; ledger: number; result: unknown }>(`/policies/${encodeURIComponent(agent)}`, {
+    request<PolicyMutationResult>(`/policies/${encodeURIComponent(agent)}`, {
       method: 'PUT',
       body: jsonBody(input),
     }),
 
   setPolicyPaused: (agent: string, paused: boolean) =>
-    request<{ success: true; hash: string; ledger: number; result: unknown }>(
-      `/policies/${encodeURIComponent(agent)}/pause`,
-      { method: 'POST', body: jsonBody({ paused }) },
-    ),
+    request<PolicyMutationResult>(`/policies/${encodeURIComponent(agent)}/pause`, {
+      method: 'POST',
+      body: jsonBody({ paused }),
+    }),
+
+  getAllowlist: async (agent: string): Promise<AllowlistEntry[]> => {
+    const data = await request<{ success: true; agent: string; sellers: AllowlistEntry[] }>(
+      `/policies/${encodeURIComponent(agent)}/allowlist`,
+    );
+    return data.sellers;
+  },
 
   setAllowlist: (agent: string, seller: string, allowed: boolean) =>
-    request<{ success: true; hash: string; ledger: number; result: unknown }>(
-      `/policies/${encodeURIComponent(agent)}/allowlist`,
-      { method: 'POST', body: jsonBody({ seller, allowed }) },
-    ),
+    request<PolicyMutationResult>(`/policies/${encodeURIComponent(agent)}/allowlist`, {
+      method: 'POST',
+      body: jsonBody({ seller, allowed }),
+    }),
 
   simulateSpend: (agent: string, seller: string, amount: string) =>
     request<SimulateResult>('/policies/simulate', {

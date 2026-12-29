@@ -3,7 +3,10 @@ import { Layout } from './components/Layout';
 import { EmptyState, PageHeader } from './components/ui';
 import { ToastProvider } from './lib/toast';
 import { useHashRoute } from './lib/useHashRoute';
+import Dashboard from './pages/Dashboard';
+import JobDetail from './pages/JobDetail';
 import Overview from './pages/Overview';
+import Policies from './pages/Policies';
 
 function RoutePlaceholder({ title, description }: { title: string; description: string }) {
   return (
@@ -25,25 +28,21 @@ function Router() {
   if (path === '/') {
     page = <Overview />;
   } else if (segments[0] === 'jobs') {
-    page =
-      segments.length > 1 ? (
+    if (segments.length > 1) {
+      const id = Number(segments[1]);
+      page = Number.isInteger(id) && id > 0 ? (
+        <JobDetail jobId={id} />
+      ) : (
         <RoutePlaceholder
           title={`Job #${segments[1]}`}
           description="State timeline, role actions, receipts and on-chain links for a single escrow job."
         />
-      ) : (
-        <RoutePlaceholder
-          title="Jobs"
-          description="Create and drive escrow jobs through funding, delivery, approval, disputes and refunds."
-        />
       );
+    } else {
+      page = <Dashboard />;
+    }
   } else if (segments[0] === 'policies') {
-    page = (
-      <RoutePlaceholder
-        title="Policies"
-        description="Spend guardrails: per-transaction caps, daily caps, allowlists, pause controls and dry-run simulation."
-      />
-    );
+    page = <Policies />;
   } else if (segments[0] === 'receipts') {
     page = (
       <RoutePlaceholder

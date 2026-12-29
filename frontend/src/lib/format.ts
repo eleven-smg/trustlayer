@@ -42,6 +42,33 @@ export function formatAmount(value: string | null | undefined, symbol = 'TUSD', 
   return formatted === '—' ? formatted : `${formatted} ${symbol}`;
 }
 
+/** Parse a decimal string into integer base units without floating-point loss. Returns null if invalid. */
+export function parseUnits(input: string, decimals = 7): string | null {
+  const trimmed = input.trim();
+  if (!/^\d+(\.\d+)?$/.test(trimmed)) return null;
+  const [wholePart, fracPart = ''] = trimmed.split('.');
+  if (fracPart.length > decimals) return null;
+  const padded = fracPart.padEnd(decimals, '0');
+  try {
+    const value = BigInt(wholePart) * 10n ** BigInt(decimals) + BigInt(padded || '0');
+    return value.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** Split an integer base-unit amount by buyer refund basis points (0..10000). */
+export function splitRefund(amount: string, buyerRefundBps: number): { buyerRefund: string; sellerPayout: string } {
+  try {
+    const total = BigInt(amount);
+    const bps = BigInt(Math.max(0, Math.min(10000, Math.round(buyerRefundBps))));
+    const buyerRefund = (total * bps) / 10000n;
+    return { buyerRefund: buyerRefund.toString(), sellerPayout: (total - buyerRefund).toString() };
+  } catch {
+    return { buyerRefund: '0', sellerPayout: '0' };
+  }
+}
+
 export function formatBps(bps: number): string {
   if (!Number.isFinite(bps)) return '—';
   return `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 2)}%`;

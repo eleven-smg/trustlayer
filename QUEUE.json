@@ -352,11 +352,12 @@
       "depends_on": [
         "P4-T1"
       ],
-      "status": "todo",
+      "status": "done",
       "files": [
         "frontend/src/pages/Dashboard.tsx",
         "frontend/src/pages/JobDetail.tsx"
-      ]
+      ],
+      "updated_at": "2026-12-29T13:55:00Z"
     },
     {
       "id": "P4-T3",
@@ -373,10 +374,11 @@
         "P4-T1",
         "P3-T4"
       ],
-      "status": "todo",
+      "status": "done",
       "files": [
         "frontend/src/pages/Policies.tsx"
-      ]
+      ],
+      "updated_at": "2026-12-29T13:55:00Z"
     },
     {
       "id": "P4-T4",
@@ -526,7 +528,7 @@
   ],
   "current_version": "v0.5",
   "current_phase": "P4",
-  "current_task": "P4-T2: Dashboard + jobs list + job detail with state timeline and role actions",
-  "last_commit": "7993307",
-  "updated_at": "2026-12-29T04:20:00Z"
+  "current_task": "P4-T4: Receipts ledger + CSV + verifier + x402 playground",
+  "last_commit": "964c746",
+  "updated_at": "2026-12-29T13:55:00Z"
 }

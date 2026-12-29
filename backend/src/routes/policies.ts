@@ -47,8 +47,14 @@ async function readJson(c: Context): Promise<Record<string, unknown>> {
   return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
 }
 
-export function createPoliciesRouter({ chain, config }: PoliciesRouterDeps): Hono {
+export function createPoliciesRouter({ chain, store, config }: PoliciesRouterDeps): Hono {
   const router = new Hono();
+
+  /** Refresh the SQLite projection from the on-chain policy so list/allowlist views stay current. */
+  async function syncPolicy(agent: string): Promise<void> {
+    const policy = await chain.getPolicy(agent).catch(() => null);
+    if (policy) store.upsertPolicy(serializePolicy(policy));
+  }
 
   // Simulate a spend against the on-chain policy (registered before /:agent).
   router.post('/simulate', async (c) => {
@@ -117,6 +123,7 @@ export function createPoliciesRouter({ chain, config }: PoliciesRouterDeps): Hon
         dailyCap,
         allowlistOnly,
       });
+      await syncPolicy(agent);
 
       return c.json({
         success: true,
@@ -136,12 +143,23 @@ export function createPoliciesRouter({ chain, config }: PoliciesRouterDeps): Hon
       const body = await readJson(c);
       const paused = parseOptionalBoolean(body.paused, 'paused', true);
       const result = await chain.setPaused(agent, paused);
+      await syncPolicy(agent);
       return c.json({
         success: true,
         hash: result.hash,
         ledger: result.ledger,
         result: toJsonSafe(result.result ?? null),
       });
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
+
+  // List recorded allowlist entries for an agent (local projection of allowlist txs)
+  router.get('/:agent/allowlist', async (c) => {
+    try {
+      const agent = parseAddress(c.req.param('agent'), 'agent');
+      return c.json({ success: true as const, agent, sellers: store.listPolicySellers(agent) });
     } catch (err) {
       return errorResponse(c, err);
     }
@@ -155,6 +173,9 @@ export function createPoliciesRouter({ chain, config }: PoliciesRouterDeps): Hon
       const seller = parseAddress(body.seller, 'seller');
       const allowed = parseOptionalBoolean(body.allowed, 'allowed', true);
       const result = await chain.setAllowed(agent, seller, allowed);
+      const actual = await chain.isAllowed(agent, seller).catch(() => allowed);
+      store.setPolicySeller(agent, seller, actual, nowSec());
+      await syncPolicy(agent);
       return c.json({
         success: true,
         hash: result.hash,

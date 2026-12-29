@@ -29,6 +29,12 @@ app.get('/api/health', (c) => {
     hasLiveDeployment: config.hasLiveDeployment,
     ephemeralRoles: config.ephemeralRoles,
     indexerCursor: store.getMeta('indexer_cursor'),
+    roles: {
+      owner: chain.publicKey('owner'),
+      buyer: chain.publicKey('buyer'),
+      seller: chain.publicKey('seller'),
+      arbiter: chain.publicKey('arbiter'),
+    },
   });
 });
 

@@ -1,12 +1,14 @@
 {
   "current_version": "v0.5",
   "current_phase": "P4",
-  "current_task": "P4-T2: Dashboard + jobs list + job detail with state timeline and role actions",
-  "last_commit": "7993307",
-  "updated_at": "2026-12-29T04:20:00Z",
-  "test_status": "backend typecheck exit 0; 113/113 backend tests pass (21 suites); agents typecheck exit 0; agents 4/4 tests pass; frontend typecheck exit 0 + vite build exit 0 + dev server HTTP 200; P3-T5/T6/T7 live testnet proofs complete and recorded in docs/EVIDENCE.md; 15/24 tasks done",
-  "next_up": "P4-T2 Dashboard/Jobs/JobDetail with stepper timeline, event log, role actions, create-job modal; then P4-T3 Policies, P4-T4 Receipts/Verify/x402 playground, P4-T5 Judge Mode polish, P5-P8.",
-  "blockers": [],
+  "current_task": "P4-T4: Receipts ledger + CSV + verifier + x402 playground",
+  "last_commit": "964c746",
+  "updated_at": "2026-12-29T13:55:00Z",
+  "test_status": "backend typecheck exit 0; 113/113 backend tests pass (21 suites); agents typecheck exit 0; agents 4/4 tests pass; frontend typecheck exit 0 + vite build exit 0; P4-T2 job 14 create/fund/deliver/approve live in UI + P4-T3 policy/simulate/pause/unpause live proofs recorded in docs/EVIDENCE.md sections 13-14; 17/24 tasks done (P4-T2/P4-T3 done; dispute/resolve UI click not re-captured due browse relay timeout)",
+  "next_up": "P4-T4 Receipts/Verify/x402 playground, then P4-T5 Judge Mode polish/screenshots, P5-T1 e2e bug bash, P6-T1 CI/hardening, P6-T2 docs, P7-T1 demo script/video, P8-T1 judge runbook/tag, push and DoraHacks submission.",
+  "blockers": [
+    "browse extension relay intermittently stops answering; headless Chrome CDP can be used for local UI verification/screenshots, user signed-in Chrome profile still needed for DoraHacks"
+  ],
   "contract_ids": {
     "policy": "CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5",
     "escrow": "CCTJUJAV6IOXZS6U22E3NCLPLQH5JPV3YSSSXZQP72CRP5SEHGL3S6ML",
