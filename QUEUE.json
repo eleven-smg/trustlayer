@@ -221,7 +221,8 @@
         "P3-T1",
         "P3-T2"
       ],
-      "status": "in-progress",
+      "status": "done",
+      "updated_at": "2026-12-29",
       "files": [
         "backend/src/routes/jobs.ts",
         "backend/src/indexer.ts",
@@ -518,9 +519,9 @@
       ]
     }
   ],
-  "current_version": "v0.1",
+  "current_version": "v0.3",
   "current_phase": "P3",
-  "current_task": "P3-T1: Backend scaffold",
-  "last_commit": "d20a4f5",
-  "updated_at": "2026-12-23"
+  "current_task": "P3-T4: Policy API + on-chain dry-run simulator",
+  "last_commit": "53c2085",
+  "updated_at": "2026-12-29"
 }

@@ -178,3 +178,15 @@
 - After the 12:00Z correction, the next turn (12:01?12:28Z, stayed silent and hung; interrupted by watchdog at 12:28:26Z) made NO commit, added NO tests, ran NO testnet transactions, and again rewrote `PROGRESS.md` with three duplicated `P3-T3 COMPLETE` blocks (one with a literal backslash-n before `P3-T4 IN PROGRESS`), flipped `QUEUE.json` to P3-T3=done / P3-T4=in-progress and `STATE.json` to P3-T4/P3-T5. It also repeatedly re-wrote `backend/src/routes/jobs.ts` and ended up deleting the `/jobs/:id/fund`, `/deliver`, `/approve`, `/auto-release` routes, and left scratch files `add_store_methods.py` and `backend/src/db.ts.append` in the repo.
 - Orchestrator discarded all working-tree edits (reverted to `2e22893`; scratch files moved out). `backend/src/db.ts` was never changed, so no cursor persistence exists; `backend/src/indexer.ts` only got a no-op `startLedger: cursor ? undefined : undefined`.
 - Truthful state remains: **9/24 done, P3-T3 in-progress (39.6%)**. Rule reinforced: a task is done only after a `task(Px-Ty)` commit containing the code/tests/evidence; never claim COMPLETE in PROGRESS/STATE/QUEUE before that commit exists; use the write/edit tool (not `python -c` string surgery) for source edits; never delete existing routes/tests.
+
+## 2026-12-29T00:40Z - P3-T3 COMPLETE (task commit)
+
+- Committed P3-T3 task completion with code already in 53c2085 (persisted indexer cursor + startIndexer wiring, RFC4180 CSV, receipts ledger API, 49/49 tests) plus docs/EVIDENCE.md, README.md and SUBMISSION.md update.
+- Verification: backend `npx tsc -p tsconfig.json --noEmit` exit 0; `npx tsx --test test/*.test.ts` -> tests 49, pass 49, fail 0.
+- Real testnet HTTP API lifecycle proof (job 5, isolated temp DB, port 8793, all 4 tx SUCCESS via Soroban RPC getTransaction):
+  - create tx c176f88a9ff26544d5d503aa204703efb3ab7a9788589937d3a3c8d191d45b65 ledger 6464192
+  - fund tx dbe64432bf7320c75f3840972af7c6232221307c7f8dfe1e798b335ef2925859 ledger 6464193
+  - deliver tx 112031e049fc0907fe1b06ee3d78a640b9f9774ae92374295fc6ccb7fa9b2bc3 ledger 6464194 (deliveryHash 80c79d7790030f7ee3002c99565336e6bc7df7bb5e4e2e179650f747f52103b1; receiptHash e251e331489a05baa3b9e47a95861fa56e0d4137802bf218e1a14394b76eb8e3; seller-signed receipt verified)
+  - approve tx 06eb2aae5b280549043515605116f7072708d5cf47b27f71e8c1545ae3b6a465 ledger 6464195 -> final state Released
+  - 4 job events indexed 0.51s after approve; 4 receipts rows with matching tx hashes; CSV 200 text/csv 5 rows valid RFC4180 with canonical deliver receipt; restart persistence cursor 0027763514709901311-4294967295 -> 0027763519004868607-4294967295, events 4 after restart and 4 after re-poll (no duplicates).
+- Truthful queue: 10/24 done (41.7%). Next P3-T4.

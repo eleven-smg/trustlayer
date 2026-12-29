@@ -1,22 +1,27 @@
 {
-  "current_version": "v0.2",
+  "current_version": "v0.3",
   "current_phase": "P3",
-  "current_task": "P3-T3: Job orchestration API + indexer + receipts ledger + CSV",
-  "last_commit": "700dd88",
-  "updated_at": "2026-12-25T12:00:53Z",
-  "test_status": "backend typecheck exit 0; existing 30/30 tests pass (config+receipts); P3-T3 PARTIAL in 700dd88: indexer cursor not persisted, startIndexer not wired into server, no new tests for indexer/CSV, no testnet API lifecycle proof",
-  "next_up": "P3-T3 remaining: persist indexer cursor + wire startIndexer; RFC4180 CSV quoting; add indexer/receipts/CSV tests; prove full lifecycle via HTTP API on testnet with NEW tx hashes. Then P3-T4, P3-T5, P3-T6, P3-T7",
+  "current_task": "P3-T4: Policy API + on-chain dry-run simulator",
+  "last_commit": "53c2085",
+  "updated_at": "2026-12-29T00:36:01Z",
+  "test_status": "backend typecheck exit 0; 49/49 tests pass (config 21, receipts 9, P3-T3 19); P3-T3 live testnet HTTP lifecycle proof job 5 complete: 4 SUCCESS tx, 4 events indexed 0.51s after approve, 4 receipts with tx hashes, valid RFC4180 CSV, restart cursor persistence verified",
+  "next_up": "P3-T4: refactor policies route to createPoliciesRouter mounted at /api/policies, add backend/src/policy.ts simulator + fund preflight, tests, then live testnet proof (policy edits tx hashes; paused policy blocks fund with decoded error). Then P3-T5 x402, P3-T6 agent CLIs, P3-T7 seed/smoke.",
   "blockers": [],
   "contract_ids": {
     "policy": "CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5",
-    "escrow": "CCTJUJAV6IOXZS6U22E3NCLPLQH5JPV3YSSSXZQP72CRP5SEHGL3S6ML"
+    "escrow": "CCTJUJAV6IOXZS6U22E3NCLPLQH5JPV3YSSSXZQP72CRP5SEHGL3S6ML",
+    "token": "CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC"
   },
   "tx_hashes": {
     "policy_deploy": "c474a2332671cca104294ca15bcbdd0e773b2aa9f72bf81d81dac976c3de77ae",
     "policy_init": "29d8c4293a951818fb9caf800a1682ff5f9d3d8c659f0bd75ce8f40d92eaf704",
     "escrow_deploy": "40a9221fd48d1c82b457c5dc34acd788af5681327083f7eeb6a04fc655097015",
     "escrow_init": "01dbe82bc25282884a4b43cd2c09ed945584b0a1450586f4ea4062433c424daf",
-    "escrow_set_policy_contract": "44f7cf2df608b965fa40e44acd520fa73dfac047231b8f62eddbb429bc8cec31"
+    "escrow_set_policy_contract": "44f7cf2df608b965fa40e44acd520fa73dfac047231b8f62eddbb429bc8cec31",
+    "job5_create": "c176f88a9ff26544d5d503aa204703efb3ab7a9788589937d3a3c8d191d45b65",
+    "job5_fund": "dbe64432bf7320c75f3840972af7c6232221307c7f8dfe1e798b335ef2925859",
+    "job5_deliver": "112031e049fc0907fe1b06ee3d78a640b9f9774ae92374295fc6ccb7fa9b2bc3",
+    "job5_approve": "06eb2aae5b280549043515605116f7072708d5cf47b27f71e8c1545ae3b6a465"
   },
   "version": "v0.3",
   "token_contract": "CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC"

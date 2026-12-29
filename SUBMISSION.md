@@ -10,10 +10,10 @@
 
 | Requirement | Status | Link / location |
 | --- | --- | --- |
-| Public repo + README | ⏳ pending push (gh CLI unauthenticated on build machine) | local repo, `README.md` |
+| Public repo + README | ✅ public repo | https://github.com/eleven-smg/trustlayer · `README.md` |
 | Testnet deployment (contract IDs) | ✅ real deploys (v0.1); v0.2 redeploy in P2-T4 | `deployments/testnet.json`, table below |
 | Deploy tx hashes | ✅ recorded | table below + `STATE.json` |
-| Run instructions / live link | ⏳ P6-T2 | README quickstart, `npm run judge` (local run script) |
+| Run instructions / live link | ⏳ local quickstart only; no hosted link yet (P6-T2) | `README.md` quickstart (`npm run dev:api`); Judge Mode / `npm run judge` not implemented yet |
 | Demo video | ⏳ P7-T1 | `docs/DEMO_SCRIPT.md` (script), video to be recorded |
 | Work done Dec 14–29 | ✅ | git history from 2026-12-20 |
 
@@ -45,7 +45,7 @@ Escrow admin = deployer `GCMBOEBM7WJBRMNZ6WXRGHMGYGDWPUW2OO7JPW53MVWMRUAWAH5YIIL
 `get_config` view on-chain. A `set_policy_contract` tx (`44f7cf2df608b965fa40e44acd520fa73dfac047231b8f62eddbb429bc8cec31`)
 confirmed on-chain, but the stellar CLI's `Option<Address>` arg parsing delivered `None` for the
 formats tried, so the stored policy link is not yet set — the escrow `fund()` hook does not depend
-on it (shared `evaluate`; full enforcement is backend-side). It will be set via the TS SDK in P3.
+on it (shared `evaluate`; full enforcement is backend-side). It will be set via the TS SDK in P3 (not yet set as of P3-T3, 2026-12-29; P3-T4 policy API/dry-run/fund preflight is in progress).
 
 **v0.1 (superseded):** policy `CCLTFEKODNW4UG6JQ5IACPUCLLFLZMWCF2E3HQHS46GJAVWHCQ7CB2RY`
 (tx `49fcc219c2b15739ad942c4e6cb31cb30d0c21b8796279ea4ff3fedcacd952be`),
@@ -67,8 +67,8 @@ is deployed and used by the smoke above.
 
 ## Human follow-ups (cannot be done in this environment)
 
-1. Create + push public GitHub repo (`gh auth login` then `gh repo create ... --source . --push`).
-2. Optional: host API + web hosting (no credentials here); `npm run judge` runs locally with mock data.
+1. ~~Create + push public GitHub repo~~ — done: https://github.com/eleven-smg/trustlayer.
+2. Optional: host API + web hosting (no credentials here). Local run instructions are in `README.md`; the frontend/Judge Mode and `npm run judge` are still roadmap items.
 3. Record the demo video following `docs/DEMO_SCRIPT.md`.
 
 ## Contract source code verification

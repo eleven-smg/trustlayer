@@ -1,0 +1,129 @@
+# Evidence — P3-T3 (Event indexer, receipts ledger, CSV, testnet HTTP API lifecycle)
+
+Date: 2026-12-27 (UTC). Repository commit: `53c2085` (`wip(P3-T3): persisted indexer cursor, server wiring, RFC4180 CSV, receipts ledger API, 49/49 tests`).
+
+This document records independently re-runnable checks and the live testnet proof for P3-T3. All transactions below are real Stellar testnet transactions for job 5. No secrets are included here.
+
+## 1. Backend typecheck and tests
+
+Run from `backend/`:
+
+```bash
+npx tsc -p tsconfig.json --noEmit
+```
+
+Result: exit code 0, no output (no type errors).
+
+```bash
+npx tsx --test test/*.test.ts
+```
+
+Result: `tests 49`, `suites 12`, `pass 49`, `fail 0`, `cancelled 0`, `skipped 0`, `todo 0`.
+
+Equivalent workspace command from the repo root: `npm run typecheck -w backend` and `npm run test -w backend`.
+
+### Test coverage breakdown (49 tests)
+
+| File | Tests | Areas covered |
+| --- | --- | --- |
+| `backend/test/config.test.ts` | 21 | Config loading from deployment manifest/demo keys and environment overrides (paths, asset mode, IDs, signers, defaults, x402 config). |
+| `backend/test/receipts.test.ts` | 9 | Canonical JSON stability, sha256 receipt hash, ed25519 sign/verify roundtrip, tamper detection (delivery hash, amount, spec hash), `verifyReceiptJson` structure/invalid JSON handling. |
+| `backend/test/p3t3.test.ts` | 19 | RFC 4180 CSV escaping/parsing (7); SQLite job-event dedupe including NULL job ids (1); event indexer first-run window/contract filtering/persisted cursor, cursor reuse + dedupe, cursor persistence across file DB close/reopen, polling loop error tolerance + clean stop (4); escrow receipt ledger rows deterministic build and signed seller delivery receipt recording (2); jobs orchestration API with a fake chain: create + input validation, happy path create -> fund -> deliver(payload) -> approve with receipts + CSV, dispute -> resolve with bps validation, cancel/expire/auto-release and timeline/receipt listing (4); `receiptsToCsv` escaping round-trip (1). |
+| **Total** | **49** | |
+
+## 2. Testnet deployment used for the proof
+
+Network: Stellar testnet (`Test SDF Network ; September 2015`), RPC `https://soroban-testnet.stellar.org`. Manifest: `deployments/testnet.json` (v0.2).
+
+- Escrow: `CCTJUJAV6IOXZS6U22E3NCLPLQH5JPV3YSSSXZQP72CRP5SEHGL3S6ML`
+- Policy: `CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5`
+- Token (Test USDC (TUSD), 7 decimals, demo): `CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC`
+
+The proof ran the API against an isolated temporary SQLite DB on port 8793 (`PORT=8793`, `TRUSTLAYER_DB=<temp db>`), not the default `backend/data/trustlayer.db`.
+
+## 3. Live HTTP API lifecycle proof (job 5)
+
+The full lifecycle was driven through the real HTTP API and confirmed on-chain:
+
+```text
+POST /api/jobs            -> 200, jobId 5, state Created
+POST /api/jobs/5/fund     -> 200, state Funded
+POST /api/jobs/5/deliver  -> 200, state Delivered (payload delivered, seller-signed receipt returned)
+POST /api/jobs/5/approve  -> 200, state Released
+```
+
+### Lifecycle table
+
+| Step | HTTP status | Tx hash | Ledger | On-chain RPC status | Explorer |
+| --- | --- | --- | --- | --- | --- |
+| create | 200 | `c176f88a9ff26544d5d503aa204703efb3ab7a9788589937d3a3c8d191d45b65` | 6464192 | SUCCESS | https://stellar.expert/explorer/testnet/tx/c176f88a9ff26544d5d503aa204703efb3ab7a9788589937d3a3c8d191d45b65 |
+| fund | 200 | `dbe64432bf7320c75f3840972af7c6232221307c7f8dfe1e798b335ef2925859` | 6464193 | SUCCESS | https://stellar.expert/explorer/testnet/tx/dbe64432bf7320c75f3840972af7c6232221307c7f8dfe1e798b335ef2925859 |
+| deliver | 200 | `112031e049fc0907fe1b06ee3d78a640b9f9774ae92374295fc6ccb7fa9b2bc3` | 6464194 | SUCCESS | https://stellar.expert/explorer/testnet/tx/112031e049fc0907fe1b06ee3d78a640b9f9774ae92374295fc6ccb7fa9b2bc3 |
+| approve | 200 | `06eb2aae5b280549043515605116f7072708d5cf47b27f71e8c1545ae3b6a465` | 6464195 | SUCCESS | https://stellar.expert/explorer/testnet/tx/06eb2aae5b280549043515605116f7072708d5cf47b27f71e8c1545ae3b6a465 |
+
+RPC verification: `getTransaction` was queried for each of the four hashes and returned status `SUCCESS` (create, fund, deliver, approve), matching the ledgers above.
+
+### Job 5 projection after approve
+
+- Final state: `Released`
+- Buyer: `GAEWJDO3ZVMCUG643JTJIHJ45XYWMJZCFZC34I2TDX3AX6MDIEGO6TDD`
+- Seller: `GB4WG6ESPZQF2WOBHQ4QT6UKL4LL4CR4ABMV3XEUAXYHHH2B6B5ZLXUE`
+- Amount: `10000` (0.001 TUSD at 7 decimals), token `CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC`
+- Spec hash: `3ea85bcb60efa3cde74af8eea224c44e6b30d5f031077a0bb06a138e67501d2c`
+- Delivery hash: `80c79d7790030f7ee3002c99565336e6bc7df7bb5e4e2e179650f747f52103b1`
+- Receipt hash: `e251e331489a05baa3b9e47a95861fa56e0d4137802bf218e1a14394b76eb8e3`
+- Seller payout: `10000`; buyer refund: `0`
+
+### Deliver step details
+
+- Delivered payload: `TrustLayer P3-T3 delivery "final", batch 1\nline 2 2026-12-27T04:10:08Z`
+- Delivery hash: `80c79d7790030f7ee3002c99565336e6bc7df7bb5e4e2e179650f747f52103b1`
+- Receipt hash: `e251e331489a05baa3b9e47a95861fa56e0d4137802bf218e1a14394b76eb8e3`
+- Seller signer: `GB4WG6ESPZQF2WOBHQ4QT6UKL4LL4CR4ABMV3XEUAXYHHH2B6B5ZLXUE`
+- Receipt fields: `v: 1`, `network: testnet`, `job_id: 5`, buyer/seller/token as above, `amount: 10000`, `spec_hash`, `delivery_hash`, `delivered_at: 1798344627`, `nonce: c9a7b64f7a2686e07e478e9f07ea4630`, plus the ed25519 `signature` over the canonical receipt, `signer` = seller public key.
+
+## 4. Indexer timeline and timing
+
+0.51 seconds after the approve transaction was submitted/returned, the indexer had already persisted all four events for job 5 from the escrow contract `CCTJUJAV6IOXZS6U22E3NCLPLQH5JPV3YSSSXZQP72CRP5SEHGL3S6ML`:
+
+| # | Event kind | Tx hash | Ledger |
+| --- | --- | --- | --- |
+| 1 | `job_created` | `c176f88a9ff26544d5d503aa204703efb3ab7a9788589937d3a3c8d191d45b65` | 6464192 |
+| 2 | `job_funded` | `dbe64432bf7320c75f3840972af7c6232221307c7f8dfe1e798b335ef2925859` | 6464193 |
+| 3 | `job_delivered` | `112031e049fc0907fe1b06ee3d78a640b9f9774ae92374295fc6ccb7fa9b2bc3` | 6464194 |
+| 4 | `job_approved` | `06eb2aae5b280549043515605116f7072708d5cf47b27f71e8c1545ae3b6a465` | 6464195 |
+
+## 5. Receipts ledger and CSV export
+
+`GET /api/jobs/5/receipts` returned 4 rows (and `GET /api/receipts` returned the same 4 rows in the isolated DB):
+
+| Receipt id | Tx hash | Receipt hash | Verified |
+| --- | --- | --- | --- |
+| `escrow:5:create` | `c176f88a9ff26544d5d503aa204703efb3ab7a9788589937d3a3c8d191d45b65` | `bc664bc95568334d14d3a83d5e0b785443146cdc6ab02e3e124b3d5b6dc9d230` | true |
+| `escrow:5:fund` | `dbe64432bf7320c75f3840972af7c6232221307c7f8dfe1e798b335ef2925859` | `8f8e4d16675bf79cc277f3199ba3c8a501100c0df938ad1be054954d0d048080` | true |
+| `escrow:5:deliver` | `112031e049fc0907fe1b06ee3d78a640b9f9774ae92374295fc6ccb7fa9b2bc3` | `e251e331489a05baa3b9e47a95861fa56e0d4137802bf218e1a14394b76eb8e3` | true |
+| `escrow:5:approve` | `06eb2aae5b280549043515605116f7072708d5cf47b27f71e8c1545ae3b6a465` | `2fe4474622e91243ab79835c74e56ec05a60d8436c29e051c443ab1997676c80` | true |
+
+The deliver row carries `payloadHash` = `80c79d7790030f7ee3002c99565336e6bc7df7bb5e4e2e179650f747f52103b1` and signer = the seller address; the other rows have null payload hash/signer.
+
+`GET /api/jobs/5/receipts.csv` returned HTTP 200 with:
+
+- `Content-Type: text/csv; charset=utf-8`
+- `Content-Disposition: attachment; filename="job-5-receipts.csv"`
+- 5 rows total: 1 header + 4 receipt rows, each containing the matching tx hash; the deliver row's canonical receipt field is 488 characters and is correctly quoted (it contains commas).
+- 13 columns in the header: `id,kind,jobId,payer,payee,amount,token,payloadHash,receiptHash,txHash,verified,createdAt,canonical`
+- Records terminated with CRLF per RFC 4180 (verified by tests and by CSV parsing in the proof).
+
+## 6. Restart persistence of the indexer cursor
+
+After the lifecycle, the API server was restarted against the same SQLite file and the indexer was allowed to poll again:
+
+- `cursorBefore`: `0027763514709901311-4294967295`
+- `cursorAfter`: `0027763519004868607-4294967295`
+- `eventsAfterRestart`: 4 (the same four event kinds, in order)
+- `eventsAfterRePoll`: 4 (no duplicates on re-poll; dedupe by `(tx_hash, kind, job_id)`)
+- `GET /api/health` before restart reported `indexerCursor: null`; after restart it reported `indexerCursor: "0027763519004868607-4294967295"`.
+
+## 7. Source evidence
+
+Raw proof capture (local, outside the repo): `C:\Users\Devine\AppData\Local\Temp\opencode\p3t3-proof\evidence.json` (`ok: true`, started 2026-12-27T04:10:08Z, finished 2026-12-27T04:10:56Z). The capture includes health snapshots, per-step HTTP status, tx hashes, ledgers, RPC status, timeline, receipts, CSV metadata, and restart persistence results. Only testnet-only public addresses/hashes are reproduced here; no secret keys are copied into this document.
