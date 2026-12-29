@@ -266,3 +266,9 @@
 - Live proof on 8801 + 5180 in EVIDENCE section 15 (x402 demo tx `bafaac2610ce96bc6e3237d333358306662b2a337bf47818528e97d1534f053a` ledger 6506391; verify job 14 valid/tampered; receipts CSV 11209 bytes; UI dispute/resolve click on job 16).
 - Checks: targeted backend tests 92 tests/19 suites pass; `npm run build:web` exit 0; headless Chrome console/page errors `[]`.
 - 18/24 tasks done; next P4-T5.
+
+## 2026-12-29T17:15Z — P4-T5 COMPLETE (Judge Mode checklist + responsive + screenshots)
+
+- Overview now opens with a 7-step `Guided judge checklist` card linking to Policies, Jobs, Verify and Receipts; `index.html` has OG/Twitter meta + inline SVG favicon.
+- Captured 9 full-page screenshots into `docs/screenshots/` (7 desktop 1440×1000 incl. live x402 402→200→409 playground; 2 mobile 390×844). Mobile horizontal overflow: none (scrollWidth 390 = clientWidth 390). Page errors `[]`; only intentional 402/409 network logs.
+- Frontend typecheck exit 0; EVIDENCE section 16. 19/24 tasks done; next P5-T1.

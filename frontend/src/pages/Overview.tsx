@@ -34,6 +34,51 @@ const MODULES = [
   },
 ];
 
+const JUDGE_STEPS = [
+  {
+    n: 1,
+    title: 'Set a spend guardrail',
+    detail: 'Pause, cap or allowlist the buyer agent, then dry-run a spend on-chain.',
+    href: '#/policies',
+  },
+  {
+    n: 2,
+    title: 'Create and fund escrow',
+    detail: 'Open Jobs, create a job, then click Fund — the policy contract checks the spend.',
+    href: '#/jobs',
+  },
+  {
+    n: 3,
+    title: 'Deliver with a signed receipt',
+    detail: 'Click Deliver on a funded job; the seller signs a portable receipt.',
+    href: '#/jobs',
+  },
+  {
+    n: 4,
+    title: 'Release or dispute',
+    detail: 'Approve to pay the seller, or dispute and let the arbiter split the escrow.',
+    href: '#/jobs',
+  },
+  {
+    n: 5,
+    title: 'Verify the receipt',
+    detail: 'Auto-load a delivered job or paste any payload to re-check hash, signature and chain state.',
+    href: '#/verify',
+  },
+  {
+    n: 6,
+    title: 'Pay an x402 call',
+    detail: 'Request a 402 challenge, let the demo buyer pay it, then watch a replay get rejected.',
+    href: '#/verify',
+  },
+  {
+    n: 7,
+    title: 'Export the ledger',
+    detail: 'Filter escrow and x402 receipts and download the RFC 4180 CSV.',
+    href: '#/receipts',
+  },
+];
+
 export default function Overview() {
   const [health, setHealth] = useState<Health | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -83,6 +128,36 @@ export default function Overview() {
         </div>
       ) : null}
 
+      <section aria-label="Judge checklist">
+      <Card className="mb-6 border-brand-400/25 bg-brand-500/[0.04]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-300">Guided judge checklist</p>
+            <h2 className="mt-1 text-base font-semibold text-white">Seven clicks from empty database to verified settlement</h2>
+          </div>
+          <Badge tone="success">~3 minutes on testnet</Badge>
+        </div>
+        <ol className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {JUDGE_STEPS.map((s) => (
+            <li key={s.n}>
+              <a
+                href={s.href}
+                className="tl-focus group flex h-full gap-3 rounded-xl border border-slate-800/70 bg-surface-900/40 p-3 transition hover:border-brand-400/40 hover:bg-surface-900/80"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-400/15 font-mono text-[11px] font-semibold text-brand-300">
+                  {s.n}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-semibold text-slate-100 group-hover:text-brand-200">{s.title}</span>
+                  <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-400">{s.detail}</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </Card>
+      </section>
+
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Deployment summary">
         <StatCard
           label="Network"
@@ -115,7 +190,7 @@ export default function Overview() {
       </section>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-5">
-        <Card className="lg:col-span-3">
+        <Card className="min-w-0 lg:col-span-3">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-white">Recent jobs</h2>
@@ -145,7 +220,7 @@ export default function Overview() {
           ) : (
             <ul className="divide-y divide-slate-800/70">
               {recent.map((job) => (
-                <li key={job.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <li key={job.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                   <div className="min-w-0">
                     <a href={`#/jobs/${job.id}`} className="tl-focus group flex items-center gap-2">
                       <span className="font-mono text-xs text-slate-500">#{job.id}</span>
@@ -159,7 +234,7 @@ export default function Overview() {
                       <span>{relativeTime(job.updatedAt)}</span>
                     </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                     <TxLink hash={job.tx.create} />
                     <Badge tone={job.state === 'Released' ? 'success' : job.state === 'Refunded' ? 'danger' : 'neutral'}>
                       {job.state}
@@ -171,20 +246,20 @@ export default function Overview() {
           )}
         </Card>
 
-        <Card className="lg:col-span-2">
+        <Card className="min-w-0 lg:col-span-2">
           <h2 className="text-base font-semibold text-white">Deployment</h2>
           <dl className="mt-4 space-y-3 text-xs">
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-slate-500">Escrow</dt>
-              <dd className="font-mono text-slate-300">{shortKey(health?.escrowId, 6, 5)}</dd>
+              <dt className="shrink-0 text-slate-500">Escrow</dt>
+              <dd className="min-w-0 truncate text-right font-mono text-slate-300">{shortKey(health?.escrowId, 6, 5)}</dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-slate-500">Policy</dt>
-              <dd className="font-mono text-slate-300">{shortKey(health?.policyId, 6, 5)}</dd>
+              <dt className="shrink-0 text-slate-500">Policy</dt>
+              <dd className="min-w-0 truncate text-right font-mono text-slate-300">{shortKey(health?.policyId, 6, 5)}</dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-slate-500">Indexer cursor</dt>
-              <dd className="max-w-[180px] truncate font-mono text-slate-300" title={health?.indexerCursor ?? ''}>
+              <dt className="shrink-0 text-slate-500">Indexer cursor</dt>
+              <dd className="min-w-0 max-w-[180px] truncate text-right font-mono text-slate-300" title={health?.indexerCursor ?? ''}>
                 {health?.indexerCursor ?? 'not started'}
               </dd>
             </div>

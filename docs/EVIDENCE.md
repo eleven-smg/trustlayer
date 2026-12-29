@@ -331,3 +331,13 @@ UI proof (headless Chrome CDP, 1440x1100):
 - x402 playground in the UI: `Request 402 challenge` -> HTTP 402 with `PAYMENT-REQUIRED header`; `Pay with demo buyer` -> HTTP 200 `Data unlocked`; `Replay payment` -> `Rejected with HTTP 409 X402_REPLAY: This challenge has already been used.` (screenshots `x402-playground.png`).
 - Dashboard nested-anchor hydration warning found and fixed in `frontend/src/pages/Dashboard.tsx` (job card title and `Open job` link are now separate anchors; `TxLink` no longer nested inside the card link). Re-check: `a a` count 0, console errors `[]`, page errors `[]`; Dashboard shows #16 `Resolved`, Receipts 14 rows, Verify valid.
 - Checks run: backend `npx tsc --noEmit` exit 0; targeted backend tests `test/x402.test.ts test/p3t3.test.ts test/p3t4.test.ts test/receipts.test.ts` = 92 tests / 19 suites pass, 0 fail; `npm run build:web` (tsc + vite build) exit 0 (dist 1.02 kB HTML, 45.38 kB CSS, 337.66 kB JS).
+
+## 16. P4-T5 — Judge Mode checklist, responsive pass, favicon/meta, screenshots
+
+Date: 2026-12-29 (UTC). Headless Chrome CDP (`shots-cdp.mjs`, temp) against Vite 5180 + backend 8801.
+
+- Added `Guided judge checklist` card at the top of the Overview page (`frontend/src/pages/Overview.tsx`): 7 numbered steps with links that drive the demo — 1 Set a spend guardrail → Policies, 2 Create and fund escrow → Jobs, 3 Deliver with a signed receipt → Jobs, 4 Release or dispute → Jobs, 5 Verify the receipt → Verify, 6 Pay an x402 call → Verify, 7 Export the ledger → Receipts. Badge `~3 minutes on testnet`.
+- `frontend/index.html`: added Open Graph/Twitter title, description, type and `summary_large_image` meta tags; favicon was already an inline SVG data URI.
+- Screenshots captured into `docs/screenshots/` at 1440×1000 full-page: `01-overview.png`, `02-jobs.png`, `03-job-detail-resolved.png` (Job #16 Resolved, 2500/7500 split), `04-policies.png`, `05-receipts.png`, `06-verify-valid.png`, `07-x402-playground.png` (402 challenge → demo pay 200 → replay 409 in the same UI run). Mobile 390×844: `08-mobile-overview.png`, `09-mobile-receipts.png`; mobile horizontal overflow check `scrollWidth 390 === clientWidth 390`.
+- Console check during the capture run: page errors `[]`; only expected network log entries are the intentional x402 HTTP 402 and replay HTTP 409 responses.
+- `npm run typecheck --workspace frontend` exit 0 after the Overview change. Screenshots viewed and confirmed readable (judge checklist card, x402 playground, mobile overview).

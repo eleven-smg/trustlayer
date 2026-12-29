@@ -419,11 +419,12 @@
         "P4-T3",
         "P4-T4"
       ],
-      "status": "todo",
+      "status": "done",
       "files": [
         "frontend/src/",
         "docs/screenshots/"
-      ]
+      ],
+      "updated_at": "2026-12-29T17:15:00Z"
     },
     {
       "id": "P5-T1",
