@@ -166,3 +166,31 @@ Date: 2026-12-29. Job 6 on Stellar testnet, isolated temp SQLite DB, port 8793. 
 | POST /api/jobs/6/fund after unpause | 200 | `e1afbf7a31c8b6c6b0f01e5553da0a68327490d62c1ffa4ab1f2377e3cae4369` | 6496426 | SUCCESS |
 
 The blocked fund response was `{"success":false,"code":"POLICY_REJECTED","error":"The owner has paused this agent policy.","details":{"contract":"policy","policyCode":2,"policyError":"Paused","reason":"The owner has paused this agent policy.","agent":"GAEWJDO3ZVMCUG643JTJIHJ45XYWMJZCFZC34I2TDX3AX6MDIEGO6TDD","seller":"GB4WG6ESPZQF2WOBHQ4QT6UKL4LL4CR4ABMV3XEUAXYHHH2B6B5ZLXUE","amount":"10000"}}` and job 6 remained `Created` with no fund tx recorded. After unpausing, the same request succeeded and job 6 reached state `Funded`.
+
+## 9. P3-T5 — x402 paywall + verifier + replay guard (live testnet proof)
+
+Date: 2026-12-29 (UTC). Isolated temp SQLite DB, port 8794, real backend (`backend/src/server.ts`) and real Stellar testnet transactions. Raw capture: `C:\Users\Devine\AppData\Local\Temp\opencode\p3t5-proof\evidence-shipped.json`; DB snapshot: `C:\Users\Devine\AppData\Local\Temp\opencode\p3t5-shipped\trustlayer.db`.
+
+### Defects found and fixed before the proof
+
+1. `backend/src/server.ts` had placeholder `/api/x402/data` and `/api/x402/challenge` handlers that returned HTTP 200 JSON and never mounted `createX402Router`. Fixed: the stub handlers were removed and `app.route('/api', createX402Router({ chain, store, config }))` now mounts the real paywall (`402` + `PAYMENT-REQUIRED`, `X-PAYMENT` verification, `X-PAYMENT-RESPONSE` receipt, replay guard).
+2. `backend/src/chain.ts` `getTransaction()` called `xdr.TransactionEnvelope.fromXDR(res.envelopeXdr, 'base64')` on `@stellar/stellar-sdk` 17.5, where `envelopeXdr` is already a decoded `TransactionEnvelopeTx` object. The exception was swallowed, `invoke` stayed `null`, and every real transfer was rejected with `402 X402_TX_NO_INVOKE`. Fixed by parsing both shapes (decoded object and base64 string) and extracting source account + invoke contract/function/args from either method-style XDR classes or plain decoded objects.
+
+### Unit tests / typecheck (fresh, after fixes)
+
+- `npx tsc -p tsconfig.json --noEmit` (backend) -> exit 0.
+- `npx tsx --test test/*.test.ts` (backend) -> tests 113, suites 21, pass 113, fail 0.
+
+### Live 402 -> real SEP-41 transfer -> 200 -> replay 409 flow
+
+| Step | HTTP | Detail |
+| --- | --- | --- |
+| `GET /api/x402/data?symbol=BTC` (no payment) | 402 | `code: PAYMENT_REQUIRED`, `PAYMENT-REQUIRED` header present (base64 JSON challenge) |
+| Challenge | - | `x402Version: 1`, `scheme: exact`, `network: stellar:testnet`, `asset: CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC` (TUSD, 7 decimals), `amount: 500000`, `payTo: GB4WG6ESPZQF2WOBHQ4QT6UKL4LL4CR4ABMV3XEUAXYHHH2B6B5ZLXUE`, `resource: /api/x402/data`, `nonce: a06bfb9271367655ed29be527de468dc` |
+| Real transfer `SorobanChain.transferToken('buyer', payTo, 500000n)` | - | tx `3a1418cce3085eb22e6f655670a2d014d13f2024f82e009c94e663b1f1f54d9c`, ledger `6498419`, RPC status SUCCESS, invoke `transfer(buyer, seller, 500000)` on TUSD contract, source `GAEWJDO3ZVMCUG643JTJIHJ45XYWMJZCFZC34I2TDX3AX6MDIEGO6TDD` |
+| `GET /api/x402/data?symbol=BTC` with `X-PAYMENT` | 200 | body `success: true`, premium demo data (`symbol: BTC`, `signal: BUY`), `X-PAYMENT-RESPONSE` header equals receipt; receipt `receiptHash: 450d4eb051db72f695cb18a8037ff3bbb55e4ae77c10a0d343f26d0a9af5ad53`, `payload_hash: 70ae9f832901f37bb89056dc3d619da549ba665326e6746573be4c5702e14ad9`, seller signature valid |
+| Replay same `X-PAYMENT` | 409 | `{"success":false,"code":"X402_REPLAY","error":"This challenge has already been used."}`, `usedAt: 1798515758` |
+
+SQLite rows after the flow (isolated DB): `x402_challenges` nonce `a06bfb9271367655ed29be527de468dc` has `used_at = 1798515758`; `x402_payments` has one row for tx `3a1418cce3085eb22e6f655670a2d014d13f2024f82e009c94e663b1f1f54d9c` (payer buyer, payee seller, amount `500000`, ledger `6498419`); `receipts` has row `x402:3a1418cce3085eb22e6f655670a2d014d13f2024f82e009c94e663b1f1f54d9c` (`kind: x402`, `resource: /api/x402/data`, `amount: 500000`, `verified: 1`).
+
+Explorer: https://stellar.expert/explorer/testnet/tx/3a1418cce3085eb22e6f655670a2d014d13f2024f82e009c94e663b1f1f54d9c

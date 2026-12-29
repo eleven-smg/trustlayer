@@ -257,6 +257,114 @@ function isoToUnix(value: unknown): number | null {
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
 }
 
+// ------------------------------------------------------------------ decoded XDR helpers
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+/**
+ * Read a member from either an SDK xdr class instance (where the member is a
+ * method such as `v1()` or `sourceAccount()`) or the plain decoded objects
+ * returned by newer `@stellar/stellar-sdk` RPC clients (where the member is a
+ * property such as `v1` or `sourceAccount`). Method-style members are invoked
+ * with the owning object as `this`.
+ */
+function getMember(obj: unknown, key: string): unknown {
+  if (!isRecord(obj)) return undefined;
+  const value = obj[key];
+  if (typeof value === 'function') {
+    return (value as (...args: unknown[]) => unknown).call(obj);
+  }
+  return value;
+}
+
+function unionKind(value: unknown): string | null {
+  if (isRecord(value) && typeof value.type === 'string') return value.type;
+  try {
+    const sw = getMember(value, 'switch');
+    if (isRecord(sw) && typeof sw.name === 'string') return sw.name;
+  } catch {
+    // not a switchable xdr union
+  }
+  return null;
+}
+
+function extractBytes(value: unknown): Uint8Array | null {
+  if (value instanceof Uint8Array) return value;
+  if (isRecord(value) && value.value instanceof Uint8Array) return value.value;
+  return null;
+}
+
+/** Resolve the inner Transaction from either a decoded envelope object or an xdr.TransactionEnvelope. */
+function extractTransaction(envelope: unknown): unknown {
+  const kind = unionKind(envelope);
+  if (kind === 'envelopeTypeTx') {
+    const v1 = getMember(envelope, 'v1');
+    return getMember(v1, 'tx');
+  }
+  if (kind === 'envelopeTypeTxFeeBump') {
+    const feeBump = getMember(envelope, 'feeBump');
+    const outerTx = getMember(feeBump, 'tx');
+    const innerTx = getMember(outerTx, 'innerTx');
+    const v1 = getMember(innerTx, 'v1');
+    return getMember(v1, 'tx');
+  }
+  if (kind === 'envelopeTypeTxV0') {
+    const v0 = getMember(envelope, 'v0');
+    return getMember(v0, 'tx');
+  }
+  return null;
+}
+
+function parseEnvelope(raw: unknown): unknown {
+  if (typeof raw === 'string') {
+    return xdr.TransactionEnvelope.fromXDR(raw, 'base64');
+  }
+  return raw;
+}
+
+function extractSourceAccount(tx: unknown): string | null {
+  try {
+    const src = getMember(tx, 'sourceAccount');
+    const sw = unionKind(src);
+    if (sw === 'keyTypeEd25519') {
+      const bytes = extractBytes(getMember(src, 'ed25519'));
+      if (bytes) return Address.account(Buffer.from(bytes)).toString();
+    }
+    if (sw === 'keyTypeMuxedEd25519') {
+      const med = getMember(src, 'med25519');
+      const bytes = extractBytes(getMember(med, 'ed25519'));
+      if (bytes) return Address.account(Buffer.from(bytes)).toString();
+    }
+  } catch {
+    // source account extraction is best-effort
+  }
+  return null;
+}
+
+function extractInvoke(tx: unknown): TxSummary['invoke'] {
+  const ops = getMember(tx, 'operations');
+  if (!Array.isArray(ops)) return null;
+  for (const op of ops) {
+    const body = getMember(op, 'body');
+    if (unionKind(body) !== 'invokeHostFunction') continue;
+    const invOp = getMember(body, 'invokeHostFunctionOp');
+    const hf = getMember(invOp, 'hostFunction');
+    if (unionKind(hf) !== 'hostFunctionTypeInvokeContract') continue;
+    const ic = getMember(hf, 'invokeContract');
+    const contractAddress = getMember(ic, 'contractAddress');
+    const fnNameRaw = getMember(ic, 'functionName');
+    const argsRaw = getMember(ic, 'args');
+    if (!contractAddress || fnNameRaw === undefined || fnNameRaw === null || !Array.isArray(argsRaw)) continue;
+    const contractId = Address.fromScAddress(contractAddress as xdr.ScAddress).toString();
+    const fnName = String(fnNameRaw);
+    const args = argsRaw.map((a) => toJsonSafe(scValToNative(a as xdr.ScVal)));
+    return { contractId, fnName, args };
+  }
+  return null;
+}
+
 // ------------------------------------------------------------------ client
 
 export class SorobanChain implements ChainPort {
@@ -620,26 +728,13 @@ export class SorobanChain implements ChainPort {
     let sourceAccount: string | null = null;
     let invoke: TxSummary['invoke'] = null;
     try {
-      const envelope = xdr.TransactionEnvelope.fromXDR(
-        (res as unknown as { envelopeXdr: string }).envelopeXdr,
-        'base64',
-      );
-      const tx = this.extractTransaction(envelope);
+      // SDK 17.5 returns envelopeXdr as an already-decoded TransactionEnvelopeTx
+      // object; older clients returned a base64 string. Parse both shapes.
+      const envelope = parseEnvelope(res.envelopeXdr);
+      const tx = extractTransaction(envelope);
       if (tx) {
-        sourceAccount = this.extractSource(tx);
-        const ops = tx.operations;
-        for (const op of ops) {
-          const body = op.body;
-          if (body.type !== 'invokeHostFunction') continue;
-          const hf = (body.invokeHostFunctionOp as any).hostFunction;
-          if ((hf as any).switch().name !== 'hostFunctionTypeInvokeContract') continue;
-          const ic = hf.invokeContract();
-          const contractId = Address.fromScAddress(ic.contractAddress()).toString();
-          const fnName = ic.functionName().toString();
-          const args = ic.args().map((a: xdr.ScVal) => toJsonSafe(scValToNative(a)));
-          invoke = { contractId, fnName, args };
-          break;
-        }
+        sourceAccount = extractSourceAccount(tx);
+        invoke = extractInvoke(tx);
       }
     } catch {
       // Envelope parsing is best-effort; status/ledger remain authoritative.
@@ -648,34 +743,10 @@ export class SorobanChain implements ChainPort {
       hash,
       successful,
       ledger: res.ledger ?? 0,
-      createdAt: isoToUnix((res as unknown as { createdAt?: unknown }).createdAt),
+      createdAt: isoToUnix(res.createdAt),
       sourceAccount,
       invoke,
     };
-  }
-
-  private extractTransaction(envelope: xdr.TransactionEnvelope): xdr.Transaction | null {
-    const kind = (envelope as any).switch().name;
-    if (kind === 'envelopeTypeTx') return (envelope as any).v1().tx();
-    if (kind === 'envelopeTypeTxFeeBump') return (envelope as any).feeBump().tx().innerTx().v1().tx();
-    if (kind === 'envelopeTypeTxV0') return (envelope as any).v0().tx();
-    return null;
-  }
-
-  private extractSource(tx: xdr.Transaction): string | null {
-    try {
-      const src = (tx as any).sourceAccount();
-      const sw = (src as any).switch().name;
-      if (sw === 'keyTypeEd25519') {
-        return Address.account((src as any).ed25519()).toString();
-      }
-      if (sw === 'keyTypeMuxedEd25519') {
-        return Address.account((src as any).med25519().ed25519()).toString();
-      }
-    } catch {
-      // fall through
-    }
-    return null;
   }
 
   async getEvents(opts: {

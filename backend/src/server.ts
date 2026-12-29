@@ -8,6 +8,7 @@ import { SorobanChain } from './chain.js';
 import { startIndexer } from './indexer.js';
 import { createJobsRouter } from './routes/jobs.js';
 import { createPoliciesRouter } from './routes/policies.js';
+import { createX402Router } from './routes/x402.js';
 
 const app = new Hono();
 app.use('*', cors());
@@ -31,39 +32,14 @@ app.get('/api/health', (c) => {
   });
 });
 
-// Simple 402 challenge endpoint
-app.get('/api/x402/data', (c) => {
-  const price = BigInt(config?.x402?.price ?? '500000');
-  const challenge = {
-    nonce: Math.random().toString(36).substring(2, 32).padEnd(32, '0'),
-    resource: config?.x402?.resource ?? '/api/x402/data',
-    amount: price.toString(),
-    asset: config.token?.code ?? 'TUSD',
-    network: 'testnet',
-    expiresAt: Math.floor(Date.now() / 1000) + (config?.x402?.challengeTtlSec ?? 600),
-  };
-  return c.json({ challenge });
-});
-
 // Jobs + receipts routes (shared chain/store instances)
 app.route('/api', createJobsRouter({ chain, store, config }));
 
 // Policies routes (shared chain/store/config)
 app.route('/api/policies', createPoliciesRouter({ chain, store, config }));
 
-// x402 challenge endpoint
-app.get('/api/x402/challenge', (c) => {
-  const price = BigInt(config?.x402?.price ?? '500000');
-  const challenge = {
-    nonce: Math.random().toString(36).substring(2, 32).padEnd(32, '0'),
-    resource: config?.x402?.resource ?? '/api/x402/data',
-    amount: price.toString(),
-    asset: config.token?.code ?? 'TUSD',
-    network: 'testnet',
-    expiresAt: Math.floor(Date.now() / 1000) + (config?.x402?.challengeTtlSec ?? 600),
-  };
-  return c.json({ challenge });
-});
+// x402 paywall routes (real 402 -> pay -> 200 flow with replay guard)
+app.route('/api', createX402Router({ chain, store, config }));
 
 // Catch-all
 app.all('*', (c) => c.notFound());
