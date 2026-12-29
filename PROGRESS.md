@@ -230,3 +230,12 @@
   - Paid GET with X-PAYMENT -> 200 + X-PAYMENT-RESPONSE header, receipt hash `450d4eb051db72f695cb18a8037ff3bbb55e4ae77c10a0d343f26d0a9af5ad53`, payload hash `70ae9f832901f37bb89056dc3d619da549ba665326e6746573be4c5702e14ad9`, seller signature valid.
   - Replay same X-PAYMENT -> 409 `X402_REPLAY` (challenge used_at 1798515758); SQLite has x402_payments row and `x402:<txHash>` receipt row (verified=1).
 - Updated `docs/EVIDENCE.md` section 9 with the full proof. Truthful queue: 14/24 done (58.3%); P3-T5 now live-verified.
+
+## 2026-12-29T04:00Z - P3-T7 LIVE TESTNET PROOF COMPLETE (seed + seeded demo story + E2E smoke)
+
+- Rewrote `scripts/seed.ts` (marker-based idempotent seeder driving the real HTTP API) and `scripts/smoke-e2e.ts` (API + independent on-chain SorobanChain assertions, no API-state fallback).
+- Live proof on isolated backend (port 8796, temp DB, raw capture `p3t7-proof/evidence.json` `isolatedRun8796`):
+  - Seed run 1 exit 0: policy tx 6b16d42b... + allowlist tx 25e35a7a...; good job #8 `[seed:good]` Released (create cc26153e..., fund 204e6f42..., deliver 3739243a..., autoRelease 36f67c07...); bad job #10 `[seed:bad]` Refunded (create a8d2a9d6..., fund bc69aac9..., deliver f989d459..., dispute 224efe59..., resolve 4eda776e..., buyerRefundBps 10000).
+  - Seed run 2 exit 0: jobs total 2 -> 2, good marker 1 -> 1, bad marker 1 -> 1, both `action=existing`, no duplicate jobs (policy/allowlist re-asserted each run).
+  - Smoke exit 0: 44/44 passed, 0 failed, including on-chain job states, API==chain state, spec/delivery hashes, buyerRefundBps, receipts (4/5), timeline (4/5), policy allowlistOnly/paused/perTxCap and seller allowlisted on-chain.
+- Updated `docs/EVIDENCE.md` section 10. Truthful queue: 15/24 done (62.5%).

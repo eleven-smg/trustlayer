@@ -194,3 +194,45 @@ Date: 2026-12-29 (UTC). Isolated temp SQLite DB, port 8794, real backend (`backe
 SQLite rows after the flow (isolated DB): `x402_challenges` nonce `a06bfb9271367655ed29be527de468dc` has `used_at = 1798515758`; `x402_payments` has one row for tx `3a1418cce3085eb22e6f655670a2d014d13f2024f82e009c94e663b1f1f54d9c` (payer buyer, payee seller, amount `500000`, ledger `6498419`); `receipts` has row `x402:3a1418cce3085eb22e6f655670a2d014d13f2024f82e009c94e663b1f1f54d9c` (`kind: x402`, `resource: /api/x402/data`, `amount: 500000`, `verified: 1`).
 
 Explorer: https://stellar.expert/explorer/testnet/tx/3a1418cce3085eb22e6f655670a2d014d13f2024f82e009c94e663b1f1f54d9c
+
+## 10. P3-T7 — Seed script + seeded demo story + E2E smoke (live testnet proof)
+
+Date: 2026-12-29 (UTC). Isolated temp SQLite DB, port 8796, real backend API and real Stellar testnet contracts. Raw capture: `C:\Users\Devine\AppData\Local\Temp\opencode\p3t7-proof\evidence.json` (`isolatedRun8796` block); logs `seed-run1.log`, `seed-run2.log`, `smoke-run.log`, `server.out.log`, `server.err.log` in the same folder.
+
+### Commands
+
+- `API_BASE=http://127.0.0.1:8796 node node_modules/tsx/dist/cli.mjs scripts/seed.ts` (run 1 -> exit 0, run 2 -> exit 0)
+- `API_BASE=http://127.0.0.1:8796 node node_modules/tsx/dist/cli.mjs scripts/smoke-e2e.ts` (exit 0)
+
+### Seed run 1 (creates the demo story)
+
+- Policy: `PUT /api/policies/<buyer>` -> tx `6b16d42b63782aef8b2813bd59126332ae93ecf0dd5b033a86ccbabdfda62e3f`; allowlist seller -> tx `25e35a7a577a3de3cfe0720bddcfc4f594be7adcfac1b08a21ebbd4db1d1d2ef`; verified `perTxCap=100000`, `dailyCap=500000`, `allowlistOnly=true`, `paused=false`, seller allowlisted.
+- Good job **#8** (`[seed:good]`) -> **Released** via auto-release after the 60 s challenge window:
+
+| Step | Tx hash |
+| --- | --- |
+| create | `cc26153ec36923b9db221d08eaa700763c2c49498774730664dc012979e57501` |
+| fund | `204e6f42dc08cc13d288aa0985fc3fff20ef1855d776d53e90a89f00959a2737` |
+| deliver | `3739243a9e1a0d5ab41221a6640486970a16e6b956ea899180de85b825a90c74` |
+| autoRelease | `36f67c0710c79b2d633529b1cfc796aa99421b28d7fe9ec0dc82fbc81282656d` |
+
+- Bad job **#10** (`[seed:bad]`) -> **Refunded** via mismatched delivery (`deliveryHash != specHash`) -> dispute -> resolve(10000 bps full buyer refund, seller payout 0):
+
+| Step | Tx hash |
+| --- | --- |
+| create | `a8d2a9d68c5da0f7e9ca0a8bb50f0a4848179e707b8b132c4a22bb6c6d4d93d3` |
+| fund | `bc69aac938f81565af4c9f2e47d3bb49af6e12be5b80322cbc2a7ef951abf85c` |
+| deliver | `f989d45987c1f3dc643509c2d4708919de66c23ac50d1f33e8db27b07b89c877` |
+| dispute | `224efe5934190505a5d4112705c4c3d37f148348f56452bd8a05a75bce997532` |
+| resolve | `4eda776e1563c4b35323e03ad97f060a68e4afc7f00d208e6935a78dc8d0d4f5` |
+
+Bad job hashes: `specHash=9d15dd2f7a0291939ded3881057675425cfccff42cb41da4b6d8f6a9b4a673ef`, `deliveryHash=24966c7cbc98081c6ce1e313ada55a547d59f6c1a037972c0c13f8753b7642b7`, `disputeReasonHash=3d0da7f503549888e2a84f3a388dcccfaa10e374034578cc9d5d86f63da083be`, `buyerRefundBps=10000`, `buyerRefund=10000`, `sellerPayout=0`.
+
+### Seed run 2 (idempotency)
+
+- Exit 0. `jobsTotalBefore=2`, `jobsTotalAfter=2`; good marker count `1 -> 1`, bad marker count `1 -> 1`; both jobs reported `action=existing` with the same IDs (8, 10), states, and tx hashes; `noDuplicates=true`.
+- The policy/allowlist are re-asserted on each seed run (run 2 policy tx `8430c4a751ea4da6b9f24989a07c64db439ebd1b985bf1b61e091bcabf4d681d`, allowlist tx `5e2e6a8546a4d5804b5740a421595b737585639725cac600ea242c1a0b140af9`), so repeated runs cost two policy transactions but never create duplicate jobs.
+
+### Smoke script
+
+`scripts/smoke-e2e.ts` exited 0 with **44/44 passed, 0 failed**. Checks include: health live deployment; exactly one good and one bad marker job; API states Released/Refunded; all create/fund/deliver/autoRelease and create/fund/deliver/dispute/resolve tx hashes present; bad job `deliveryHash != specHash` and `buyerRefundBps === 10000`; independent on-chain verification via `SorobanChain.getJob` confirming job 8 `Released`, job 10 `Refunded`, API state == chain state, on-chain spec/delivery hashes match API, on-chain `buyerRefundBps === 10000`; receipts (4 for good, 5 for bad) and timeline events (4/5) returned by API; buyer policy exists on-chain with `allowlistOnly=true`, `paused=false`, `perTxCap >= amount`; seller allowlisted on-chain.

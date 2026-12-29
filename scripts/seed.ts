@@ -1,413 +1,517 @@
 /**
- * P3-T7 Seed script — idempotent seeder driving REAL API.
- * 
- * Drives the backend API through a full lifecycle for two marker jobs:
- *   [seed:good]  → auto-release → Released
- *   [seed:bad]   → dispute+resolve → Refunded
- * 
- * Idempotent: on second run, detects existing marker jobs via GET /api/jobs
- * and skips/advances them safely. Prints a JSON summary.
+ * TrustLayer P3-T7 — Idempotent seed script (drives the REAL HTTP API).
+ *
+ * What it does:
+ *   1. Waits for GET /api/health with hasLiveDeployment=true.
+ *   2. Creates/updates the buyer's on-chain policy via PUT /api/policies/<buyer>
+ *      (perTxCap 100000, dailyCap 500000, allowlistOnly true) and allowlists the
+ *      seller via POST /api/policies/<buyer>/allowlist.
+ *   3. Seeds exactly two marker jobs identified by their spec text:
+ *        - [seed:good] : create -> fund -> deliver -> wait challenge window -> auto-release => Released
+ *        - [seed:bad]  : create -> fund -> deliver mismatched payload -> dispute -> resolve(10000 bps) => Refunded
+ *   4. Idempotent: existing marker jobs are detected via GET /api/jobs and never
+ *      duplicated. Final marker jobs are skipped; intermediate ones are advanced
+ *      safely to their intended final state.
+ *   5. Prints a JSON summary (job ids, states, tx hashes, idempotency proof).
+ *      Any unexpected non-2xx API response prints the response and exits non-zero.
+ *
+ * Run:  API_BASE=http://127.0.0.1:8795 npx tsx scripts/seed.ts
  */
 
-import './../backend/src/config.js';
-import './../backend/src/chain.js';
-import { SorobanChain, type CreateJobChainInput } from './../backend/src/chain.js';
-import { loadConfig } from './../backend/src/config.js';
-import { hmacSha256 } from './../backend/src/domain.js';
+import { loadConfig } from '../backend/src/config.js';
 
-// ---- CLI / env ----
-const API_BASE = (typeof process.env.API_BASE !== 'undefined' ? process.env.API_BASE : 'http://127.0.0.1:8787').replace(/\/+$/, '') + '/';
-const BUYER = typeof process.env.BUYER !== 'undefined' ? process.env.BUYER : 'buyer';
-const SELLER = typeof process.env.SELLER !== 'undefined' ? process.env.SELLER : 'seller';
-const ARBITER = typeof process.env.ARBITER !== 'undefined' ? process.env.ARBITER : 'arbiter';
-const CHALLENGE_WINDOW = typeof process.env.SEED_CHALLENGE_WINDOW !== 'undefined'
-  ? Number(process.env.SEED_CHALLENGE_WINDOW)
-  : 60; // minimum is 60s per backend
+// ------------------------------------------------------------------ config
 
-// ---- HTTP helpers ----
-async function apiGet(path: string): Promise<Response> {
-  return fetch(API_BASE + path, { headers: { 'Accept': 'application/json' } });
-}
-async function apiPost(path: string, body: object): Promise<Response> {
-  return fetch(API_BASE + path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-    body: JSON.stringify(body),
-  });
-}
-async function apiPut(path: string, body: object): Promise<Response> {
-  return fetch(API_BASE + path, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-    body: JSON.stringify(body),
-  });
-}
+const API_BASE = (process.env.API_BASE ?? 'http://127.0.0.1:8787').replace(/\/+$/, '');
+const GOOD_MARKER = '[seed:good]';
+const BAD_MARKER = '[seed:bad]';
+const JOB_AMOUNT = '10000'; // 0.001 TUSD (7 decimals) in base units
+const PER_TX_CAP = '100000';
+const DAILY_CAP = '500000';
 
-async function apiGetJson(path: string): Promise<unknown> {
-  const r = await apiGet(path);
-  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
-  return r.json();
-}
-
-// ---- Policy helpers ----
-async function ensurePolicy(buyer: string, perTxCap: bigint, dailyCap: bigint, allowlistOnly: boolean): Promise<void> {
-  const r = await apiPut(`/api/policies/${buyer}`, { perTxCap, dailyCap, allowlistOnly });
-  if (!r.ok) {
-    const txt = await r.text();
-    console.error(`PUT /api/policies/${buyer} failed: ${r.status} ${txt}`);
-    process.exit(1);
+function resolveChallengeWindow(): number {
+  const raw = process.env.SEED_CHALLENGE_WINDOW;
+  if (raw === undefined || raw === '') return 60;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 60) {
+    throw new Error(`SEED_CHALLENGE_WINDOW must be an integer >= 60 (backend minimum), got "${raw}"`);
   }
-  const data = await r.json();
-  console.log(`Policy set: perTxCap=${data.perTxCap}, dailyCap=${data.dailyCap}, allowlistOnly=${data.allowlistOnly}`);
+  return n;
 }
 
-async function ensureSellerAllowlisted(buyer: string, seller: string): Promise<void> {
-  const r = await apiPost(`/api/policies/${buyer}/allowlist`, { allowed: true, seller });
-  if (!r.ok) {
-    const txt = await r.text();
-    console.error(`POST /api/policies/${buyer}/allowlist failed: ${r.status} ${txt}`);
-    process.exit(1);
+const CHALLENGE_WINDOW = resolveChallengeWindow();
+// Extra headroom beyond the contract window: the Soroban simulator evaluates
+// against the latest closed ledger timestamp, which can trail wall-clock time.
+const CHALLENGE_MARGIN_SEC = 10;
+
+// ------------------------------------------------------------------ types
+
+interface ApiJobTx {
+  create?: string;
+  fund?: string;
+  deliver?: string;
+  approve?: string;
+  autoRelease?: string;
+  dispute?: string;
+  resolve?: string;
+  cancel?: string;
+  expire?: string;
+}
+
+interface ApiJob {
+  id: number;
+  buyer: string;
+  seller: string;
+  token: string;
+  amount: string;
+  deadline: number;
+  challengeWindow: number;
+  arbiter: string;
+  specHash: string;
+  spec: string | null;
+  state: string;
+  createdAt: number;
+  fundedAt: number;
+  deliveredAt: number;
+  resolvedAt: number;
+  deliveryHash: string | null;
+  receiptHash: string | null;
+  disputeReasonHash: string | null;
+  disputeReason: string | null;
+  buyerRefundBps: number;
+  buyerRefund: string | null;
+  sellerPayout: string | null;
+  tx: ApiJobTx;
+  label: string | null;
+  seeded: boolean;
+  updatedAt: number;
+}
+
+interface ApiResult {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+class ApiError extends Error {
+  constructor(
+    readonly method: string,
+    readonly path: string,
+    readonly status: number,
+    readonly bodyText: string,
+  ) {
+    super(`${method} ${path} returned HTTP ${status}: ${bodyText}`);
+    this.name = 'ApiError';
   }
-  const data = await r.json();
-  console.log(`Seller ${data.seller} allowlisted for agent ${data.agent}`);
 }
 
-// ---- Job marker detection ----
-function hasSpecText(jobs: any[], text: string): boolean {
-  return jobs.some((j: any) => j.spec && j.spec.includes(text));
-}
+// ------------------------------------------------------------------ HTTP
 
-// ---- Main seeder ----
-async function main() {
-  console.log(`Using API_BASE: ${API_BASE}`);
-  console.log(`Challenge window: ${CHALLENGE_WINDOW}s`);
-
-  // 1. Wait/verify GET /api/health hasLiveDeployment true
-  let health: any;
-  let attempts = 0;
-  while (attempts < 10) {
-    const r = await apiGet('/api/health');
-    if (!r.ok) {
-      console.error(`GET /api/health failed: ${r.status}`);
-      process.exit(1);
+async function request(method: string, path: string, body?: unknown): Promise<ApiResult> {
+  const res = await fetch(API_BASE + path, {
+    method,
+    headers: {
+      Accept: 'application/json',
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    throw new ApiError(method, path, res.status, text);
+  }
+  let parsed: Record<string, unknown> = {};
+  if (text.length > 0) {
+    try {
+      parsed = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      parsed = { raw: text };
     }
-    health = await r.json();
-    if (health?.hasLiveDeployment) break;
-    attempts++;
-    await new Promise(r => setTimeout(r, 2000));
   }
-  if (!health?.hasLiveDeployment) {
-    console.error('Health check: hasLiveDeployment is not true after retries. Response:', health);
-    process.exit(1);
+  return { status: res.status, body: parsed };
+}
+
+const GET = (path: string) => request('GET', path);
+const POST = (path: string, body: unknown = {}) => request('POST', path, body);
+const PUT = (path: string, body: unknown) => request('PUT', path, body);
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+// ------------------------------------------------------------------ helpers
+
+function requireTxHash(body: Record<string, unknown>, label: string): string {
+  const hash = body.txHash ?? body.hash;
+  if (typeof hash !== 'string' || hash.length === 0) {
+    throw new Error(`${label}: API response did not include a tx hash: ${JSON.stringify(body)}`);
   }
-  console.log('Health check passed: hasLiveDeployment=true');
+  return hash;
+}
 
-  // 2. Ensure policy + allowlist
-  const perTxCap = BigInt(100000); // >= job amount 100000
-  const dailyCap = BigInt(500000);
-  await ensurePolicy(BUYER, perTxCap, dailyCap, true);
-  await ensureSellerAllowlisted(BUYER, SELLER);
-
-  // 3. Fetch existing jobs for idempotency
-  const jobsResp = await apiGet('/api/jobs');
-  if (!jobsResp.ok) {
-    console.error(`GET /api/jobs failed: ${jobsResp.status}`);
-    process.exit(1);
+async function getJobs(): Promise<ApiJob[]> {
+  const res = await GET('/api/jobs');
+  const jobs = res.body.jobs;
+  if (!Array.isArray(jobs)) {
+    throw new Error(`GET /api/jobs: unexpected response shape: ${JSON.stringify(res.body)}`);
   }
-  const allJobs: any[] = await jobsResp.json();
+  return jobs as ApiJob[];
+}
 
-  const goodJob = allJobs.find((j: any) => j.spec && j.spec.includes('[seed:good]'));
-  const badJob = allJobs.find((j: any) => j.spec && j.spec.includes('[seed:bad]'));
+async function getJob(jobId: number): Promise<ApiJob> {
+  const res = await GET(`/api/jobs/${jobId}`);
+  const job = res.body.job as ApiJob | undefined;
+  if (!job) throw new Error(`GET /api/jobs/${jobId}: missing job in response`);
+  return job;
+}
 
-  // ---- Good job lifecycle ----
+/** Wait until the on-chain challenge window has safely elapsed since delivery. */
+async function waitForChallengeWindow(jobId: number): Promise<void> {
+  for (;;) {
+    const job = await getJob(jobId);
+    if (job.state !== 'Delivered' && job.state !== 'Funded') return;
+    if (job.deliveredAt > 0) {
+      const unlockAt = job.deliveredAt + job.challengeWindow + CHALLENGE_MARGIN_SEC;
+      const now = Math.floor(Date.now() / 1000);
+      if (now >= unlockAt) return;
+      const waitMs = Math.min(5000, (unlockAt - now) * 1000);
+      console.log(
+        `Waiting for challenge window on job ${jobId}: ${unlockAt - now}s remaining (deliveredAt=${job.deliveredAt}, window=${job.challengeWindow}s)`,
+      );
+      await sleep(Math.max(1000, waitMs));
+    } else {
+      await sleep(2000);
+    }
+  }
+}
+
+function isChallengeWindowActive(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return false;
+  try {
+    const parsed = JSON.parse(err.bodyText) as {
+      details?: { contractError?: string; contractCode?: number };
+      error?: string;
+    };
+    return parsed.details?.contractError === 'ChallengeWindowActive' || parsed.details?.contractCode === 10;
+  } catch {
+    return /ChallengeWindowActive/i.test(err.bodyText);
+  }
+}
+
+/** Call auto-release; retry briefly if the on-chain ledger clock is still inside the window. */
+async function autoReleaseWhenReady(jobId: number): Promise<ApiResult> {
+  const maxAttempts = 12;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await POST(`/api/jobs/${jobId}/auto-release`);
+    } catch (err) {
+      if (attempt < maxAttempts && isChallengeWindowActive(err)) {
+        console.log(
+          `[good] auto-release not yet allowed on-chain (attempt ${attempt}/${maxAttempts}); retrying in 3s...`,
+        );
+        await sleep(3000);
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ main
+
+async function main(): Promise<void> {
+  console.log(`API_BASE=${API_BASE}`);
+  console.log(`challengeWindow=${CHALLENGE_WINDOW}s`);
+
+  // ---- 1. Health check -------------------------------------------------
+  let health: Record<string, unknown> = {};
+  let healthy = false;
+  for (let attempt = 1; attempt <= 15; attempt++) {
+    try {
+      const res = await GET('/api/health');
+      health = res.body;
+      if (res.body.hasLiveDeployment === true) {
+        healthy = true;
+        break;
+      }
+    } catch (err) {
+      if (attempt === 15) throw err;
+    }
+    console.log(`Health not ready (attempt ${attempt}); waiting 2s...`);
+    await sleep(2000);
+  }
+  if (!healthy) {
+    throw new Error(`GET /api/health never reported hasLiveDeployment=true: ${JSON.stringify(health)}`);
+  }
+  console.log(
+    `Health OK: status=${String(health.status)} network=${String(health.network)} hasLiveDeployment=${String(health.hasLiveDeployment)}`,
+  );
+
+  // ---- Resolve the deployment signer addresses (public keys only) ------
+  const config = loadConfig();
+  const buyer = config.signers.buyer.publicKey();
+  const seller = config.signers.seller.publicKey();
+  const arbiter = config.signers.arbiter.publicKey();
+  console.log(`buyer=${buyer}`);
+  console.log(`seller=${seller}`);
+  console.log(`arbiter=${arbiter}`);
+
+  // ---- 2. Policy + allowlist -------------------------------------------
+  console.log('\n[policy] PUT /api/policies/<buyer>');
+  const policyRes = await PUT(`/api/policies/${buyer}`, {
+    perTxCap: PER_TX_CAP,
+    dailyCap: DAILY_CAP,
+    allowlistOnly: true,
+  });
+  const policyTxHash = requireTxHash(policyRes.body, 'PUT policy');
+  console.log(`[policy] tx=${policyTxHash}`);
+
+  console.log('[policy] POST /api/policies/<buyer>/allowlist');
+  const allowRes = await POST(`/api/policies/${buyer}/allowlist`, { seller, allowed: true });
+  const allowTxHash = requireTxHash(allowRes.body, 'POST allowlist');
+  console.log(`[policy] allowlist tx=${allowTxHash}`);
+
+  const policyCheck = await GET(`/api/policies/${buyer}`);
+  const policy = (policyCheck.body.policy ?? {}) as Record<string, unknown>;
+  console.log(
+    `[policy] verified: perTxCap=${String(policy.perTxCap)} dailyCap=${String(policy.dailyCap)} allowlistOnly=${String(policy.allowlistOnly)} paused=${String(policy.paused)}`,
+  );
+
+  // ---- 3. Snapshot existing jobs (idempotency detection) ----------------
+  const jobsBefore = await getJobs();
+  const goodMarkersBefore = jobsBefore.filter((j) => typeof j.spec === 'string' && j.spec.includes(GOOD_MARKER));
+  const badMarkersBefore = jobsBefore.filter((j) => typeof j.spec === 'string' && j.spec.includes(BAD_MARKER));
+  console.log(
+    `\n[jobs] before: total=${jobsBefore.length} goodMarkers=${goodMarkersBefore.length} badMarkers=${badMarkersBefore.length}`,
+  );
+  if (goodMarkersBefore.length > 1) {
+    throw new Error(
+      `Found ${goodMarkersBefore.length} existing ${GOOD_MARKER} marker jobs (ids=${goodMarkersBefore
+        .map((j) => j.id)
+        .join(', ')}); refusing to guess which one is canonical`,
+    );
+  }
+  if (badMarkersBefore.length > 1) {
+    throw new Error(
+      `Found ${badMarkersBefore.length} existing ${BAD_MARKER} marker jobs (ids=${badMarkersBefore
+        .map((j) => j.id)
+        .join(', ')}); refusing to guess which one is canonical`,
+    );
+  }
+
+  // ---- 4. Good job: auto-release path => Released ------------------------
+  let goodJob = goodMarkersBefore[0] ?? null;
+  let goodCreated = false;
+
   if (goodJob) {
-    console.log(`Good job already exists: id=${goodJob.id}, state=${goodJob.state}`);
-    if (goodJob.state === 'Released' || goodJob.state === 'Refunded') {
-      console.log('Good job already final — skipping');
-    } else {
-      // Advance intermediate job to final
-      if (goodJob.state === 'Created' || goodJob.state === 'Funded' || goodJob.state === 'Delivered') {
-        // If funded/delivered but not yet auto-released, we need to auto-release
-        if (goodJob.state === 'Delivered' || (goodJob.state === 'Funded' && goodJob.deliveredAt > 0)) {
-          // Check if deliver already done; if not, deliver first
-          if (!goodJob.deliveryHash) {
-            // Deliver with [seed:good] payload
-            const payload = `TrustLayer seed good delivery: [seed:good] at ${new Date().toISOString()}`;
-            const deliveryHash = hmacSha256(payload);
-            // Actually, the deliver API expects deliveryHash hex. Let's use sha256 of payload.
-            // The backend delivers payload internally when payload string is sent.
-            // We'll send payload to let the server compute deliveryHash.
-            // But we need to check what the deliver endpoint expects.
-            // From routes.ts: if body.payload is string, it computes deliveryHash = sha256Hex(payload)
-            // and signs receipt. Let's use that path.
-            console.log(`Delivering good job ${goodJob.id} with payload`);
-            const delR = await apiPost(`/api/jobs/${goodJob.id}/deliver`, { payload });
-            if (!delR.ok) {
-              const txt = await delR.text();
-              console.error(`Deliver failed: ${txt}`);
-              process.exit(1);
-            }
-            console.log(`Delivered good job ${goodJob.id}`);
-            await new Promise(r => setTimeout(r, 1000));
-          }
-          // Now auto-release
-          console.log(`Auto-releasing good job ${goodJob.id}`);
-          const autoR = await apiPost(`/api/jobs/${goodJob.id}/auto-release`);
-          if (!autoR.ok) {
-            const txt = await autoR.text();
-            console.error(`Auto-release failed: ${txt}`);
-            process.exit(1);
-          }
-          console.log(`Auto-released good job ${goodJob.id}`);
-          await new Promise(r => setTimeout(r, 1000));
-        } else if (goodJob.state === 'Funded') {
-          // Need to deliver
-          const payload = `TrustLayer seed good delivery: [seed:good] at ${new Date().toISOString()}`;
-          const delR = await apiPost(`/api/jobs/${goodJob.id}/deliver`, { payload });
-          if (!delR.ok) {
-            const txt = await delR.text();
-            console.error(`Deliver failed: ${txt}`);
-            process.exit(1);
-          }
-          console.log(`Delivered good job ${goodJob.id}`);
-          await new Promise(r => setTimeout(r, 1000));
-          // Wait for challenge window before auto-release
-          console.log(`Waiting ${CHALLENGE_WINDOW}s challenge window...`);
-          await new Promise(r => setTimeout(r, CHALLENGE_WINDOW + 5));
-          const autoR = await apiPost(`/api/jobs/${goodJob.id}/auto-release`);
-          if (!autoR.ok) {
-            const txt = await autoR.text();
-            console.error(`Auto-release failed: ${txt}`);
-            process.exit(1);
-          }
-          console.log(`Auto-released good job ${goodJob.id}`);
-        }
-      }
-    }
+    console.log(`\n[good] found existing marker job id=${goodJob.id} state=${goodJob.state}`);
   } else {
-    // Create good job
+    console.log('\n[good] no marker job found — creating');
     const now = Math.floor(Date.now() / 1000);
-    const deadline = now + 3600; // 1 hour from now
-
-    // Create job via API
-    const createBody: CreateJobChainInput = {
-      buyer: BUYER,
-      seller: SELLER,
-      token: 'CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC', // TUSD from testnet
-      amount: BigInt(10000),
-      deadline,
+    const createRes = await POST('/api/jobs', {
+      buyer,
+      seller,
+      arbiter,
+      amount: JOB_AMOUNT,
+      deadline: now + 3600,
       challengeWindow: CHALLENGE_WINDOW,
-      arbiter: ARBITER,
-      spec: '[seed:good]',
-    };
-    // We need specHash too - the API computes it if not provided, but chain.createJob needs it.
-    // Let's rely on the API endpoint which computes specHash from spec string.
-    // Actually looking at routes.ts, the /api/jobs POST computes specHash from spec if not provided.
-    // But chain.createJob needs specHash. Let's compute it.
-    // Actually, the API route handles specHash computation internally. Let's just POST to /api/jobs.
-    
-    // Rebuild createBody without specHash since the API computes it
-    const apiCreateBody = {
-      buyer: BUYER,
-      seller: SELLER,
-      token: 'CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC',
-      amount: 10000,
-      deadline,
-      challengeWindow: CHALLENGE_WINDOW,
-      arbiter: ARBITER,
-      spec: '[seed:good]',
-    };
-
-    const createR = await apiPost('/api/jobs', apiCreateBody);
-    if (!createR.ok) {
-      const txt = await createR.text();
-      console.error(`CREATE job failed: ${txt}`);
-      process.exit(1);
+      spec: `${GOOD_MARKER} Deliver the TrustLayer seed good delivery artifact.`,
+    });
+    const createdJob = createRes.body.job as ApiJob | undefined;
+    if (!createdJob || typeof createdJob.id !== 'number') {
+      throw new Error(`POST /api/jobs (good): missing job in response: ${JSON.stringify(createRes.body)}`);
     }
-    const created = await createR.json();
-    const goodJobId = created.jobId || created.id;
-    console.log(`Created good job id=${goodJobId}`);
-
-    // Fund job
-    const fundR = await apiPost(`/api/jobs/${goodJobId}/fund`, {});
-    if (!fundR.ok) {
-      const txt = await fundR.text();
-      console.error(`Fund job failed: ${txt}`);
-      process.exit(1);
-    }
-    console.log(`Funded good job id=${goodJobId}`);
-
-    // Deliver good job with [seed:good] payload
-    const goodPayload = `TrustLayer seed good delivery: [seed:good] at ${new Date().toISOString()}`;
-    const delR = await apiPost(`/api/jobs/${goodJobId}/deliver`, { payload: goodPayload });
-    if (!delR.ok) {
-      const txt = await delR.text();
-      console.error(`Deliver good job failed: ${txt}`);
-      process.exit(1);
-    }
-    console.log(`Delivered good job id=${goodJobId}`);
-    await new Promise(r => setTimeout(r, 1000));
-
-    // Wait challenge window before auto-release
-    console.log(`Waiting ${CHALLENGE_WINDOW}s challenge window...`);
-    await new Promise(r => setTimeout(r, CHALLENGE_WINDOW + 5));
-
-    // Auto-release good job
-    const autoR = await apiPost(`/api/jobs/${goodJobId}/auto-release`, {});
-    if (!autoR.ok) {
-      const txt = await autoR.text();
-      console.error(`Auto-release good job failed: ${txt}`);
-      process.exit(1);
-    }
-    console.log(`Auto-released good job id=${goodJobId}`);
-
-    // Update job spec marker in DB / store so smoke can find it
-    // The API stores the spec; we already set it during create
+    goodJob = createdJob;
+    goodCreated = true;
+    console.log(
+      `[good] created id=${goodJob.id} createTx=${String(createRes.body.txHash ?? createRes.body.hash)}`,
+    );
   }
 
-  // ---- Bad job lifecycle ----
+  // Advance good job to Released (via fund -> deliver -> auto-release).
+  if (goodJob.state === 'Released') {
+    console.log(`[good] id=${goodJob.id} already Released — skipping`);
+  } else {
+    if (goodJob.state === 'Created') {
+      const fundRes = await POST(`/api/jobs/${goodJob.id}/fund`);
+      console.log(`[good] fund tx=${requireTxHash(fundRes.body, 'fund good')}`);
+    } else if (goodJob.state !== 'Funded' && goodJob.state !== 'Delivered') {
+      throw new Error(`[good] id=${goodJob.id} is in unexpected state "${goodJob.state}"; refusing to touch it`);
+    }
+
+    const current = await getJob(goodJob.id);
+    if (current.state === 'Funded') {
+      const payload = `TrustLayer seed good delivery: ${GOOD_MARKER} completed artifact for job ${goodJob.id}`;
+      const deliverRes = await POST(`/api/jobs/${goodJob.id}/deliver`, { payload });
+      console.log(`[good] deliver tx=${requireTxHash(deliverRes.body, 'deliver good')}`);
+    }
+
+    const afterDeliver = await getJob(goodJob.id);
+    if (afterDeliver.state === 'Delivered') {
+      await waitForChallengeWindow(goodJob.id);
+      const autoRes = await autoReleaseWhenReady(goodJob.id);
+      console.log(`[good] auto-release tx=${requireTxHash(autoRes.body, 'auto-release good')}`);
+    } else if (afterDeliver.state !== 'Released') {
+      throw new Error(`[good] id=${goodJob.id} is in unexpected state "${afterDeliver.state}" after deliver`);
+    }
+  }
+
+  const goodFinal = await getJob(goodJob.id);
+  if (goodFinal.state !== 'Released') {
+    throw new Error(`[good] id=${goodFinal.id} expected Released, got "${goodFinal.state}"`);
+  }
+  console.log(`[good] final id=${goodFinal.id} state=${goodFinal.state}`);
+
+  // ---- 5. Bad job: mismatched delivery -> dispute -> resolve => Refunded --
+  let badJob = badMarkersBefore[0] ?? null;
+  let badCreated = false;
+
   if (badJob) {
-    console.log(`Bad job already exists: id=${badJob.id}, state=${badJob.state}`);
-    if (badJob.state === 'Released' || badJob.state === 'Refunded') {
-      console.log('Bad job already final — skipping');
-    } else {
-      // Advance intermediate job to final (refunded)
-      if (badJob.state === 'Created' || badJob.state === 'Funded' || badJob.state === 'Delivered') {
-        // Deliver with a payload that does NOT match the spec hash
-        const badPayload = `TrustLayer seed bad delivery: [seed:bad] wrong payload at ${new Date().toISOString()}`;
-        const delR = await apiPost(`/api/jobs/${badJob.id}/deliver`, { payload: badPayload });
-        if (!delR.ok) {
-          const txt = await delR.text();
-          console.error(`Deliver bad job failed: ${txt}`);
-          process.exit(1);
-        }
-        console.log(`Delivered bad job id=${badJob.id} with mismatched payload`);
-        await new Promise(r => setTimeout(r, 1000));
-
-        // Buyer dispute
-        // Compute reason hash from the reason text
-        const reasonText = `Buyer dispute: delivery does not match spec [seed:bad]`;
-        const reasonHash = hmacSha256(reasonText); // Actually use sha256
-        // Wait, domain.ts has sha256Hex - but it's not exported. Let's compute it ourselves.
-        // Actually, the API endpoint POST /jobs/:id/dispute accepts either reasonHash (64 hex) or reason string.
-        // Let's send the reason string.
-        const disputeR = await apiPost(`/api/jobs/${badJob.id}/dispute`, { reason: reasonText });
-        if (!disputeR.ok) {
-          const txt = await disputeR.text();
-          console.error(`Dispute bad job failed: ${txt}`);
-          process.exit(1);
-        }
-        console.log(`Disputed bad job id=${badJob.id}`);
-
-        // Arbiter resolve with buyerRefundBps 10000 → Refunded
-        const resolveR = await apiPost(`/api/jobs/${badJob.id}/resolve`, { buyerRefundBps: 10000 });
-        if (!resolveR.ok) {
-          const txt = await resolveR.text();
-          console.error(`Resolve bad job failed: ${txt}`);
-          process.exit(1);
-        }
-        console.log(`Resolved bad job id=${badJob.id} → Refunded`);
-      }
-    }
+    console.log(`\n[bad] found existing marker job id=${badJob.id} state=${badJob.state}`);
   } else {
-    // Create bad job
+    console.log('\n[bad] no marker job found — creating');
     const now = Math.floor(Date.now() / 1000);
-    const deadline = now + 3600; // 1 hour from now
-
-    // Create job via API
-    const apiCreateBody = {
-      buyer: BUYER,
-      seller: SELLER,
-      token: 'CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC',
-      amount: 10000,
-      deadline,
+    const createRes = await POST('/api/jobs', {
+      buyer,
+      seller,
+      arbiter,
+      amount: JOB_AMOUNT,
+      deadline: now + 3600,
       challengeWindow: CHALLENGE_WINDOW,
-      arbiter: ARBITER,
-      spec: '[seed:bad]',
-    };
-
-    const createR = await apiPost('/api/jobs', apiCreateBody);
-    if (!createR.ok) {
-      const txt = await createR.text();
-      console.error(`CREATE bad job failed: ${txt}`);
-      process.exit(1);
+      spec: `${BAD_MARKER} Deliver the TrustLayer seed bad delivery artifact (agreed spec).`,
+    });
+    const createdJob = createRes.body.job as ApiJob | undefined;
+    if (!createdJob || typeof createdJob.id !== 'number') {
+      throw new Error(`POST /api/jobs (bad): missing job in response: ${JSON.stringify(createRes.body)}`);
     }
-    const created = await createR.json();
-    const badJobId = created.jobId || created.id;
-    console.log(`Created bad job id=${badJobId}`);
-
-    // Fund job
-    const fundR = await apiPost(`/api/jobs/${badJobId}/fund`, {});
-    if (!fundR.ok) {
-      const txt = await fundR.text();
-      console.error(`Fund bad job failed: ${txt}`);
-      process.exit(1);
-    }
-    console.log(`Funded bad job id=${badJobId}`);
-
-    // Deliver bad job with a payload that does NOT match the spec hash
-    const badPayload = `TrustLayer seed bad delivery: [seed:bad] wrong payload at ${new Date().toISOString()}`;
-    const delR = await apiPost(`/api/jobs/${badJobId}/deliver`, { payload: badPayload });
-    if (!delR.ok) {
-      const txt = await delR.text();
-      console.error(`Deliver bad job failed: ${txt}`);
-      process.exit(1);
-    }
-    console.log(`Delivered bad job id=${badJobId} with mismatched payload`);
-    await new Promise(r => setTimeout(r, 1000));
-
-    // Buyer dispute with reason
-    const reasonText = `Buyer dispute: delivery does not match spec [seed:bad]`;
-    const disputeR = await apiPost(`/api/jobs/${badJobId}/dispute`, { reason: reasonText });
-    if (!disputeR.ok) {
-      const txt = await disputeR.text();
-      console.error(`Dispute bad job failed: ${txt}`);
-      process.exit(1);
-    }
-    console.log(`Disputed bad job id=${badJobId}`);
-
-    // Arbiter resolve with buyerRefundBps 10000 → Refunded
-    const resolveR = await apiPost(`/api/jobs/${badJobId}/resolve`, { buyerRefundBps: 10000 });
-    if (!resolveR.ok) {
-      const txt = await resolveR.text();
-      console.error(`Resolve bad job failed: ${txt}`);
-      process.exit(1);
-    }
-    console.log(`Resolved bad job id=${badJobId} → Refunded`);
+    badJob = createdJob;
+    badCreated = true;
+    console.log(
+      `[bad] created id=${badJob.id} createTx=${String(createRes.body.txHash ?? createRes.body.hash)}`,
+    );
   }
 
-  // ---- Idempotency proof: count marker jobs ----
-  // Re-fetch jobs and count markers
-  const finalJobsResp = await apiGet('/api/jobs');
-  if (!finalJobsResp.ok) {
-    console.error(`GET /api/jobs final count failed: ${finalJobsResp.status}`);
-    process.exit(1);
-  }
-  const finalJobs: any[] = await finalJobsResp.json();
-  const finalGood = finalJobs.filter((j: any) => j.spec && j.spec.includes('[seed:good]')).length;
-  const finalBad = finalJobs.filter((j: any) => j.spec && j.spec.includes('[seed:bad]')).length;
+  if (badJob.state === 'Refunded') {
+    console.log(`[bad] id=${badJob.id} already Refunded — skipping`);
+  } else {
+    if (badJob.state === 'Created') {
+      const fundRes = await POST(`/api/jobs/${badJob.id}/fund`);
+      console.log(`[bad] fund tx=${requireTxHash(fundRes.body, 'fund bad')}`);
+    } else if (
+      badJob.state !== 'Funded' &&
+      badJob.state !== 'Delivered' &&
+      badJob.state !== 'Disputed'
+    ) {
+      throw new Error(`[bad] id=${badJob.id} is in unexpected state "${badJob.state}"; refusing to touch it`);
+    }
 
-  // Count all jobs with marker specs
-  // Also check tx hashes for summary
+    const current = await getJob(badJob.id);
+    if (current.state === 'Funded') {
+      const wrongPayload = `TrustLayer seed bad delivery: WRONG ITEM — this payload clearly does not match the agreed spec ${BAD_MARKER} (job ${badJob.id})`;
+      const deliverRes = await POST(`/api/jobs/${badJob.id}/deliver`, { payload: wrongPayload });
+      console.log(`[bad] deliver tx=${requireTxHash(deliverRes.body, 'deliver bad')}`);
+    }
+
+    const afterDeliver = await getJob(badJob.id);
+    if (afterDeliver.state === 'Delivered') {
+      const reason = `Buyer dispute: delivered payload does not match the agreed spec ${BAD_MARKER}`;
+      const disputeRes = await POST(`/api/jobs/${badJob.id}/dispute`, { reason });
+      console.log(`[bad] dispute tx=${requireTxHash(disputeRes.body, 'dispute bad')}`);
+    }
+
+    const afterDispute = await getJob(badJob.id);
+    if (afterDispute.state === 'Disputed') {
+      const resolveRes = await POST(`/api/jobs/${badJob.id}/resolve`, { buyerRefundBps: 10000 });
+      console.log(`[bad] resolve tx=${requireTxHash(resolveRes.body, 'resolve bad')}`);
+    }
+  }
+
+  const badFinal = await getJob(badJob.id);
+  if (badFinal.state !== 'Refunded') {
+    throw new Error(`[bad] id=${badFinal.id} expected Refunded, got "${badFinal.state}"`);
+  }
+  if (badFinal.deliveryHash && badFinal.deliveryHash === badFinal.specHash) {
+    throw new Error(`[bad] id=${badFinal.id} deliveryHash unexpectedly equals specHash`);
+  }
+  console.log(`[bad] final id=${badFinal.id} state=${badFinal.state}`);
+
+  // ---- 6. Idempotency proof + summary -----------------------------------
+  const jobsAfter = await getJobs();
+  const goodMarkersAfter = jobsAfter.filter((j) => typeof j.spec === 'string' && j.spec.includes(GOOD_MARKER));
+  const badMarkersAfter = jobsAfter.filter((j) => typeof j.spec === 'string' && j.spec.includes(BAD_MARKER));
+
+  const idempotent =
+    goodMarkersAfter.length === 1 &&
+    badMarkersAfter.length === 1 &&
+    goodFinal.id === goodMarkersAfter[0].id &&
+    badFinal.id === badMarkersAfter[0].id;
+
   const summary = {
+    ok: true,
     timestamp: new Date().toISOString(),
     apiBase: API_BASE,
     challengeWindowSec: CHALLENGE_WINDOW,
-    hasLiveDeployment: health?.hasLiveDeployment ?? false,
-    goodJob: { id: goodJob ? goodJob.id : null, state: goodJob ? goodJob.state : null },
-    badJob: { id: badJob ? badJob.id : null, state: badJob ? badJob.state : null },
-    markerCounts: { good: finalGood, bad: finalBad },
-    idempotent: finalGood <= 1 && finalBad <= 1, // second run should not duplicate
+    health: {
+      status: health.status ?? null,
+      network: health.network ?? null,
+      hasLiveDeployment: health.hasLiveDeployment ?? null,
+    },
+    policy: {
+      agent: buyer,
+      sellerAllowlisted: seller,
+      perTxCap: policy.perTxCap ?? PER_TX_CAP,
+      dailyCap: policy.dailyCap ?? DAILY_CAP,
+      allowlistOnly: policy.allowlistOnly ?? true,
+      paused: policy.paused ?? null,
+      setTxHash: policyTxHash,
+      allowlistTxHash: allowTxHash,
+    },
+    goodJob: {
+      id: goodFinal.id,
+      marker: GOOD_MARKER,
+      state: goodFinal.state,
+      action: goodCreated ? 'created' : 'existing',
+      amount: goodFinal.amount,
+      specHash: goodFinal.specHash,
+      deliveryHash: goodFinal.deliveryHash,
+      tx: goodFinal.tx,
+    },
+    badJob: {
+      id: badFinal.id,
+      marker: BAD_MARKER,
+      state: badFinal.state,
+      action: badCreated ? 'created' : 'existing',
+      amount: badFinal.amount,
+      specHash: badFinal.specHash,
+      deliveryHash: badFinal.deliveryHash,
+      disputeReasonHash: badFinal.disputeReasonHash,
+      buyerRefundBps: badFinal.buyerRefundBps,
+      buyerRefund: badFinal.buyerRefund,
+      sellerPayout: badFinal.sellerPayout,
+      tx: badFinal.tx,
+    },
+    idempotency: {
+      secondOrLaterRun: !goodCreated && !badCreated,
+      jobsTotalBefore: jobsBefore.length,
+      jobsTotalAfter: jobsAfter.length,
+      goodMarkerCountBefore: goodMarkersBefore.length,
+      goodMarkerCountAfter: goodMarkersAfter.length,
+      badMarkerCountBefore: badMarkersBefore.length,
+      badMarkerCountAfter: badMarkersAfter.length,
+      jobsTotalUnchanged: jobsBefore.length === jobsAfter.length,
+      noDuplicates: idempotent,
+    },
   };
 
   console.log('\n=== SEED SUMMARY ===');
   console.log(JSON.stringify(summary, null, 2));
-
-  // Exit 0 on success
-  process.exit(0);
 }
 
-main().catch((err) => {
-  console.error('Unhandled error:', err);
+main().catch((err: unknown) => {
+  if (err instanceof ApiError) {
+    console.error(`\nERROR: ${err.method} ${err.path} -> HTTP ${err.status}`);
+    console.error(err.bodyText);
+    console.error(JSON.stringify({ ok: false, error: err.message, status: err.status }, null, 2));
+  } else {
+    console.error(`\nERROR: ${err instanceof Error ? err.message : String(err)}`);
+    console.error(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }, null, 2));
+  }
   process.exit(1);
 });
