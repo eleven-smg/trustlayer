@@ -289,7 +289,8 @@
         "P3-T3",
         "P3-T5"
       ],
-      "status": "todo",
+      "status": "in-progress",
+      "updated_at": "2026-12-29T03:00:00Z",
       "files": [
         "agents/",
         "package.json"
