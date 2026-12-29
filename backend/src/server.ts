@@ -7,7 +7,7 @@ import { Store } from './db.js';
 import { SorobanChain } from './chain.js';
 import { startIndexer } from './indexer.js';
 import { createJobsRouter } from './routes/jobs.js';
-import policiesRouter from './routes/policies.js';
+import { createPoliciesRouter } from './routes/policies.js';
 
 const app = new Hono();
 app.use('*', cors());
@@ -48,8 +48,8 @@ app.get('/api/x402/data', (c) => {
 // Jobs + receipts routes (shared chain/store instances)
 app.route('/api', createJobsRouter({ chain, store, config }));
 
-// Policies routes
-app.route('/api', policiesRouter);
+// Policies routes (shared chain/store/config)
+app.route('/api/policies', createPoliciesRouter({ chain, store, config }));
 
 // x402 challenge endpoint
 app.get('/api/x402/challenge', (c) => {

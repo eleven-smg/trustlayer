@@ -127,3 +127,42 @@ After the lifecycle, the API server was restarted against the same SQLite file a
 ## 7. Source evidence
 
 Raw proof capture (local, outside the repo): `C:\Users\Devine\AppData\Local\Temp\opencode\p3t3-proof\evidence.json` (`ok: true`, started 2026-12-27T04:10:08Z, finished 2026-12-27T04:10:56Z). The capture includes health snapshots, per-step HTTP status, tx hashes, ledgers, RPC status, timeline, receipts, CSV metadata, and restart persistence results. Only testnet-only public addresses/hashes are reproduced here; no secret keys are copied into this document.
+
+## 8. P3-T4 — Policy API + on-chain dry-run simulator (testnet proof)
+
+Date: 2026-12-29. Job 6 on Stellar testnet, isolated temp SQLite DB, port 8793. All submitted txs verified SUCCESS through Soroban RPC getTransaction. Raw capture: `C:\Users\Devine\AppData\Local\Temp\opencode\p3t4-proof\evidence.json`.
+
+### Unit tests / typecheck
+
+- `npx tsc -p tsconfig.json --noEmit` -> exit 0.
+- `npx tsx --test test/*.test.ts` -> tests 75, suites 15, pass 75, fail 0 (previous 49 + 26 new P3-T4 tests covering simulator math/rollover/failure codes, routes, validation, tx hash responses, fund preflight, INVALID_STATE/DEADLINE_PASSED precedence, and i128 range checks).
+
+### Live policy edits (real tx hashes)
+
+| Step | HTTP | Tx hash | Ledger | RPC |
+| --- | --- | --- | --- | --- |
+| PUT /api/policies/&lt;buyer&gt; (caps 100000/500000, allowlistOnly=true) | 200 | `a9166167a77a38b30e7cadd390b71b9e9470f5f01b3596b0178dee6bd90bd325` | 6496421 | SUCCESS |
+| POST /api/policies/&lt;buyer&gt;/allowlist (seller allowed) | 200 | `ae2b3db3e7208953ce6b228fe1dd55f4ca0ef92fe8e3a19ec1813fe2687d8092` | 6496422 | SUCCESS |
+| POST /api/policies/&lt;buyer&gt;/pause (paused=true) | 200 | `13b2ac96db0fe40c1625304464e2625812855b29554a1d1e1fd151fdddfdc87c` | 6496423 | SUCCESS |
+| POST /api/policies/&lt;buyer&gt;/pause (paused=false) | 200 | `ceb03896535ef8e6ecc19a0fa99d98a43d45a638467f3c790048e1236c0169f7` | 6496425 | SUCCESS |
+
+### Dry-run simulator against the real on-chain policy
+
+| Scenario | HTTP | Result |
+| --- | --- | --- |
+| GET /api/policies/&lt;buyer&gt; before PUT | 404 | NO_POLICY |
+| POST /api/policies/simulate amount=10000 before allowlisting | 200 | allowed=false, code=5, name=SellerNotAllowed |
+| POST /api/policies/simulate amount=10000 after allowlisting | 200 | allowed=true, code=0, name=OK, projectedSpentToday=10000, projectedRemainingDaily=490000 |
+| POST /api/policies/simulate amount=200000 | 200 | allowed=false, code=4, name=PerTxCapExceeded |
+| POST /api/policies/simulate amount=10000 while paused | 200 | allowed=false, code=2, name=Paused |
+| POST /api/policies/simulate amount=10000 after unpause | 200 | allowed=true, code=0, name=OK |
+
+### Paused policy blocks fund with decoded error
+
+| Step | HTTP | Tx hash | Ledger | RPC |
+| --- | --- | --- | --- | --- |
+| POST /api/jobs (job 6, 10000 TUSD base units) | 200 | `0a9f18dd0827b444a5edd4c331f2e9b09d9aa93e9e50736cf59e9077465048d0` | 6496424 | SUCCESS |
+| POST /api/jobs/6/fund while paused | 422 | (no tx submitted) | - | - |
+| POST /api/jobs/6/fund after unpause | 200 | `e1afbf7a31c8b6c6b0f01e5553da0a68327490d62c1ffa4ab1f2377e3cae4369` | 6496426 | SUCCESS |
+
+The blocked fund response was `{"success":false,"code":"POLICY_REJECTED","error":"The owner has paused this agent policy.","details":{"contract":"policy","policyCode":2,"policyError":"Paused","reason":"The owner has paused this agent policy.","agent":"GAEWJDO3ZVMCUG643JTJIHJ45XYWMJZCFZC34I2TDX3AX6MDIEGO6TDD","seller":"GB4WG6ESPZQF2WOBHQ4QT6UKL4LL4CR4ABMV3XEUAXYHHH2B6B5ZLXUE","amount":"10000"}}` and job 6 remained `Created` with no fund tx recorded. After unpausing, the same request succeeded and job 6 reached state `Funded`.

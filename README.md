@@ -19,9 +19,9 @@ TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): 
                       |   chain.ts          Soroban RPC client   |
                       |   routes/jobs.ts    job lifecycle,       |
                       |                     receipts, CSV        |
-                      |   routes/policies.ts policy routes       |
-                      |                     (refactor to         |
-                      |                      /api/policies, WIP)  |
+                      |   routes/policies.ts policy API          |
+                      |                     /api/policies +       |
+                      |                     dry-run simulator    |
                       |   indexer.ts        event poller with    |
                       |                     persisted cursor     |
                       |   receipts.ts       canonical JSON,      |
@@ -46,17 +46,18 @@ TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): 
   - `config.ts` — loads `deployments/testnet.json`, the committed testnet demo keys, and environment overrides (`PORT`, `TRUSTLAYER_DB`, `ASSET_MODE`, `DEPLOYMENTS_FILE`, `DEMO_KEYS_FILE`, etc.).
   - `chain.ts` — Stellar/Soroban RPC client and contract invocation helpers.
   - `routes/jobs.ts` — job CRUD, lifecycle routes (fund, deliver, approve, auto-release, dispute, resolve, cancel, expire), timeline, receipts, and CSV export.
-  - `routes/policies.ts` — policy read/write/pause/allowlist/simulate routes. Being refactored under `/api/policies` with a shared chain/store as part of P3-T4 (in progress); in the P3-T3 commit they were mistakenly flat-mounted under `/api`.
+  - `policy.ts` — policy parsing/validation, JSON-safe policy serializer, and pure dry-run simulator with rolling 24h spend projection and policy reason codes.
+  - `routes/policies.ts` — factory router mounted at `/api/policies`: GET/PUT policy, pause/unpause, allowlist add/revoke, and `POST /api/policies/simulate` (live on-chain `check_spend` dry-run via RPC). The jobs fund route preflights the same on-chain check before submitting a fund tx.
   - `indexer.ts` — polls Soroban RPC events for the escrow/policy contracts, deduplicates them, and persists the cursor in SQLite so restarts resume where they left off.
   - `receipts.ts` — canonical receipt JSON, sha256 hashing, ed25519 signing/verification, receipt ledger row builders.
   - `csv.ts` — RFC 4180 CSV escaping/parsing/export.
   - `db.ts` — SQLite schema and store (jobs, receipts, job events, meta/cursor, deliverables).
   - `domain.ts`, `errors.ts`, `server.ts` — shared helpers/errors and Hono server wiring.
 - `backend/config/demo-keys.testnet.json` — committed testnet-only throwaway keypairs matching the accounts in `deployments/testnet.json`. Never use these for real funds.
-- `backend/test/` — 49 backend tests (`config.test.ts`, `receipts.test.ts`, `p3t3.test.ts`).
+- `backend/test/` — 75 backend tests (`config.test.ts`, `receipts.test.ts`, `p3t3.test.ts`, `p3t4.test.ts`).
 - `scripts/deploy.ts` — contract deploy script.
 - `deployments/testnet.json` — real testnet deployment manifest (contract IDs, deploy/init tx hashes, accounts, smoke tx hashes).
-- `docs/EVIDENCE.md` — evidence for P3-T3 (testnet HTTP API lifecycle proof, indexer, receipts, CSV, restart persistence).
+- `docs/EVIDENCE.md` — evidence for P3-T3 and P3-T4 (testnet HTTP API lifecycle and policy proofs, indexer, receipts, CSV, restart persistence).
 - `SUBMISSION.md` — hackathon submission summary and status.
 
 **Explicitly not built yet**
@@ -164,9 +165,14 @@ Receipts ledger:
 - `GET /api/receipts?kind=escrow|x402` — all receipt rows, optionally filtered by kind.
 - `GET /api/receipts.csv?kind=escrow|x402` — RFC 4180 CSV export of all receipts.
 
-Policies (refactor in progress — P3-T4):
+Policies (mounted at `/api/policies`):
 
-- `routes/policies.ts` defines policy routes (get/set policy, pause, allowlist, simulate spend). At the P3-T3 commit (`53c2085`) these were buggily flat-mounted at `/api` (`GET /api/:agent`, `PUT /api/:agent`, `POST /api/:agent/pause`, `POST /api/:agent/allowlist`, `POST /api/simulate`) and instantiated their own chain/store. P3-T4 (in progress in the working tree) moves them under `/api/policies` with a shared chain/store; treat those routes as work in progress until P3-T4 lands and is verified.
+- `GET /api/policies/:agent` — read the on-chain policy for an agent (404 `NO_POLICY` if none).
+- `PUT /api/policies/:agent` — create/update policy (`token`, `perTxCap`, `dailyCap`, `allowlistOnly`); owner defaults to the server-held owner key; returns tx `hash` + `ledger`.
+- `POST /api/policies/:agent/pause` — pause/unpause (`{ "paused": true|false }`, defaults to `true`); returns tx `hash` + `ledger`.
+- `POST /api/policies/:agent/allowlist` — allow/revoke a seller (`{ "seller": "G...", "allowed": true|false }`, defaults to `true`); returns tx `hash` + `ledger`.
+- `POST /api/policies/simulate` — dry-run `check_spend` on-chain via RPC with `{ "agent", "seller", "amount" }`; returns `allowed`, `code`, `name`, `reason`, projected daily spend/remaining cap, allowlist/pause flags and ledger context.
+- The jobs fund route runs the same on-chain `check_spend` preflight before submitting a fund tx; policy rejection returns HTTP 422 `POLICY_REJECTED` with decoded `policyCode`/`policyError` and never submits a fund tx.
 
 x402 (placeholder/stub only):
 
@@ -181,12 +187,12 @@ Real and verified now:
 - Rust/Soroban contracts (escrow, policy, TUSD demo token) with unit tests (29 escrow + 17 policy on the Rust side) and real testnet deployments (IDs and tx hashes above).
 - Testnet on-chain smoke of a full job lifecycle to `Released` (recorded in `deployments/testnet.json` and `SUBMISSION.md`).
 - TypeScript backend: config loading, Soroban RPC chain client, job lifecycle routes, receipts ledger, ed25519 seller-signed delivery receipts, CSV export, event indexer with dedupe and persisted cursor, SQLite store.
-- 49/49 backend tests passing and backend typecheck clean.
+- 75/75 backend tests passing and backend typecheck clean.
 - Real testnet HTTP API lifecycle proof for job 5 (4 SUCCESS txs, indexer picked up events in 0.51s, 4 receipts + CSV, cursor persisted across restart).
+- Real testnet policy proof (P3-T4): policy set/allowlist/pause/unpause txs confirmed SUCCESS, simulator returns decoded codes (0, 2, 4, 5), and a paused policy blocks `POST /api/jobs/6/fund` with 422 `POLICY_REJECTED` (no tx) until unpaused; see `docs/EVIDENCE.md`.
 
 Roadmap / not done:
 
-- P3-T4 — policy API refactor (`/api/policies`), policy dry-run simulator, fund preflight in progress.
 - P3-T5 — x402 paid-API flow (currently stub).
 - P3-T6 — agent CLIs (buyer/seller/x402) — `agents/` is empty.
 - P3-T7 — seed script and end-to-end smoke script.
@@ -197,12 +203,13 @@ Roadmap / not done:
 
 ## Honest limitations
 
-- Escrow v0.2 `fund()` policy hook is a stub: the on-chain `policy_contract` link is not set yet (the CLI tx confirmed but stored `None`; DECISIONS D-016), so on-chain policy enforcement at funding time is not active. Backend-side preflight enforcement is planned (P3-T4).
+- Escrow v0.2 `fund()` policy hook is a stub: the on-chain `policy_contract` link is not set yet (the CLI tx confirmed but stored `None`; DECISIONS D-016), so on-chain policy enforcement at funding time is not active. Policy enforcement is a backend preflight that calls the real on-chain `check_spend` view before submitting `fund` (fail-closed at the API boundary, but there is a TOCTOU window between preflight and `fund`; a contract upgrade is the roadmap fix).
+- Policy mutation endpoints (`PUT /api/policies/:agent`, pause, allowlist) sign with the server-held testnet owner key and are not authenticated/admin-gated; do not expose this demo API publicly.
+- Policy mutations and fund preflight rely on the server-held owner/buyer keys in the committed testnet-only demo key file.
 - No hosted deployment; the API runs locally only.
 - No working UI yet (frontend is a scaffold).
 - No demo video yet.
 - x402 is only a placeholder endpoint; there is no real paywall, payment verification, or x402 receipt issuance.
-- Policy routes were flat-mounted at the P3-T3 commit and share no chain/store instance with the jobs routes there; the `/api/policies` refactor is in progress (P3-T4) and not yet verified/committed.
 - This is testnet only. The committed demo keys and TUSD token are throwaway and must never be used with real funds.
 
 See `docs/EVIDENCE.md` for the P3-T3 proof and `SUBMISSION.md` for the submission status and judging notes.

@@ -9,6 +9,7 @@ import {
   MAX_CHALLENGE_WINDOW_SEC,
   MIN_CHALLENGE_WINDOW_SEC,
   nowSec,
+  policyReason,
   type JobState,
 } from '../domain.js';
 import { AppError } from '../errors.js';
@@ -40,6 +41,8 @@ export interface JobsChain {
   resolve(jobId: number, buyerRefundBps: number): Promise<TxResult>;
   cancel(jobId: number): Promise<TxResult>;
   expire(jobId: number): Promise<TxResult>;
+  /** Optional policy dry-run (present on SorobanChain; older fakes may omit it). */
+  checkSpend?(agent: string, seller: string, amount: bigint): Promise<{ code: number; ledger: number }>;
 }
 
 export interface JobsRouterDeps {
@@ -383,6 +386,60 @@ export function createJobsRouter(deps: JobsRouterDeps): Hono {
       if (id === null) return c.json({ success: false, error: 'Invalid job id' }, 400);
       const job = store.getJob(id);
       if (!job) return c.json({ success: false, error: 'Job not found' }, 404);
+
+      // Validate local state/deadline before the policy preflight so a paused
+      // policy can never mask an already-funded or expired job.
+      if (job.state !== 'Created') {
+        return c.json(
+          {
+            success: false,
+            code: 'INVALID_STATE',
+            error: 'The job is not in a state that allows funding.',
+            details: { state: job.state },
+          },
+          409,
+        );
+      }
+      if (nowSec() > job.deadline) {
+        return c.json(
+          {
+            success: false,
+            code: 'DEADLINE_PASSED',
+            error: 'The delivery deadline has passed; the job can no longer be funded.',
+            details: { deadline: job.deadline },
+          },
+          422,
+        );
+      }
+
+      // Policy preflight: reject before touching escrow when the on-chain
+      // policy says no. Code 0 = allowed, code 1 = NoPolicy (preserve legacy
+      // behaviour for agents without a policy). This is a backend preflight:
+      // the v0.2 escrow fund() hook is not wired to the policy contract (see
+      // README limitations), so it is fail-closed at the API boundary.
+      if (config.policyId && typeof chain.checkSpend === 'function') {
+        const preflight = await chain.checkSpend(job.buyer, job.seller, BigInt(job.amount));
+        if (preflight.code !== 0 && preflight.code !== 1) {
+          const info = policyReason(preflight.code);
+          return c.json(
+            {
+              success: false,
+              code: 'POLICY_REJECTED',
+              error: info.reason,
+              details: {
+                contract: 'policy',
+                policyCode: preflight.code,
+                policyError: info.name,
+                reason: info.reason,
+                agent: job.buyer,
+                seller: job.seller,
+                amount: job.amount.toString(),
+              },
+            },
+            422,
+          );
+        }
+      }
 
       const result = await chain.fund(job.id);
       const at = nowSec();

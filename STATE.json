@@ -1,11 +1,11 @@
 {
   "current_version": "v0.3",
   "current_phase": "P3",
-  "current_task": "P3-T4: Policy API + on-chain dry-run simulator",
-  "last_commit": "53c2085",
-  "updated_at": "2026-12-29T00:36:01Z",
-  "test_status": "backend typecheck exit 0; 49/49 tests pass (config 21, receipts 9, P3-T3 19); P3-T3 live testnet HTTP lifecycle proof job 5 complete: 4 SUCCESS tx, 4 events indexed 0.51s after approve, 4 receipts with tx hashes, valid RFC4180 CSV, restart cursor persistence verified",
-  "next_up": "P3-T4: refactor policies route to createPoliciesRouter mounted at /api/policies, add backend/src/policy.ts simulator + fund preflight, tests, then live testnet proof (policy edits tx hashes; paused policy blocks fund with decoded error). Then P3-T5 x402, P3-T6 agent CLIs, P3-T7 seed/smoke.",
+  "current_task": "P3-T5: x402 paywall + verifier + replay guard",
+  "last_commit": "6d031a8",
+  "updated_at": "2026-12-29T01:03:45Z",
+  "test_status": "backend typecheck exit 0; 75/75 tests pass (config 21, receipts 9, P3-T3 19, P3-T4 26); P3-T3 live testnet lifecycle job 5 + P3-T4 live testnet policy/job 6 proofs complete (all txs SUCCESS via Soroban RPC)",
+  "next_up": "P3-T5: implement backend/src/x402.ts, backend/src/routes/x402.ts, wire at /api/x402, tests, then live testnet 402->pay->200 proof with real transfer tx and replay rejection. Then P3-T6 agent CLIs, P3-T7 seed/smoke, P4 frontend, P5-P8.",
   "blockers": [],
   "contract_ids": {
     "policy": "CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5",
@@ -21,7 +21,13 @@
     "job5_create": "c176f88a9ff26544d5d503aa204703efb3ab7a9788589937d3a3c8d191d45b65",
     "job5_fund": "dbe64432bf7320c75f3840972af7c6232221307c7f8dfe1e798b335ef2925859",
     "job5_deliver": "112031e049fc0907fe1b06ee3d78a640b9f9774ae92374295fc6ccb7fa9b2bc3",
-    "job5_approve": "06eb2aae5b280549043515605116f7072708d5cf47b27f71e8c1545ae3b6a465"
+    "job5_approve": "06eb2aae5b280549043515605116f7072708d5cf47b27f71e8c1545ae3b6a465",
+    "p3t4_set_policy": "a9166167a77a38b30e7cadd390b71b9e9470f5f01b3596b0178dee6bd90bd325",
+    "p3t4_allow_seller": "ae2b3db3e7208953ce6b228fe1dd55f4ca0ef92fe8e3a19ec1813fe2687d8092",
+    "p3t4_pause": "13b2ac96db0fe40c1625304464e2625812855b29554a1d1e1fd151fdddfdc87c",
+    "p3t4_unpause": "ceb03896535ef8e6ecc19a0fa99d98a43d45a638467f3c790048e1236c0169f7",
+    "job6_create": "0a9f18dd0827b444a5edd4c331f2e9b09d9aa93e9e50736cf59e9077465048d0",
+    "job6_fund": "e1afbf7a31c8b6c6b0f01e5553da0a68327490d62c1ffa4ab1f2377e3cae4369"
   },
   "version": "v0.3",
   "token_contract": "CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC"

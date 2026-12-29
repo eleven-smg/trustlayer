@@ -1,117 +1,174 @@
 import { Hono } from 'hono';
-import { SorobanChain } from '../chain.js';
-import { Store } from '../db.js';
-import { loadConfig } from '../config.js';
-import { policyReason } from '../domain.js';
+import type { Context } from 'hono';
+import { toJsonSafe } from '../chain.js';
+import type { Store } from '../db.js';
+import type { Config } from '../config.js';
+import { nowSec, policyReason } from '../domain.js';
+import { AppError } from '../errors.js';
+import {
+  parseAddress,
+  parseAmount,
+  parseCap,
+  parseContractAddress,
+  parseOptionalBoolean,
+  policyPreflight,
+  serializePolicy,
+  simulateSpendResult,
+  type PoliciesChain,
+} from '../policy.js';
 
-const router = new Hono();
+export interface PoliciesRouterDeps {
+  chain: PoliciesChain;
+  store: Store;
+  config: Config;
+}
 
-// Load config
-const config = loadConfig();
+function errorResponse(c: Context, err: unknown) {
+  const isApp = err instanceof AppError;
+  const status = isApp ? err.status : 500;
+  const payload = {
+    success: false as const,
+    code: isApp ? err.code : 'INTERNAL_ERROR',
+    error: err instanceof Error ? err.message : String(err),
+    details: isApp ? err.details : {},
+  };
+  if (status === 400) return c.json(payload, 400);
+  if (status === 404) return c.json(payload, 404);
+  if (status === 409) return c.json(payload, 409);
+  if (status === 422) return c.json(payload, 422);
+  if (status === 502) return c.json(payload, 502);
+  if (status === 503) return c.json(payload, 503);
+  if (status === 504) return c.json(payload, 504);
+  return c.json(payload, 500);
+}
 
-// Initialize services
-const chain = new SorobanChain(config);
+async function readJson(c: Context): Promise<Record<string, unknown>> {
+  const raw = await c.req.json().catch(() => ({}));
+  return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+}
 
-// Initialize store
-const store = new Store(config.dbPath ?? './backend/data/trustlayer.db');
+export function createPoliciesRouter({ chain, config }: PoliciesRouterDeps): Hono {
+  const router = new Hono();
 
-// Get policy for agent
-router.get('/:agent', async (c) => {
-  try {
-    const agent = c.req.param('agent');
-    const result = await chain.getPolicy(agent);
-    if (!result) {
-      return c.json({ success: false, error: 'No policy found for this agent' });
+  // Simulate a spend against the on-chain policy (registered before /:agent).
+  router.post('/simulate', async (c) => {
+    try {
+      const body = await readJson(c);
+      const agent = parseAddress(body.agent, 'agent');
+      const seller = parseAddress(body.seller, 'seller');
+      const amount = parseAmount(body.amount, 'amount');
+
+      const preflight = await policyPreflight(chain, agent, seller, amount);
+      const [policy, allowlisted] = await Promise.all([
+        chain.getPolicy(agent).catch(() => null),
+        chain.isAllowed(agent, seller).catch(() => false),
+      ]);
+
+      const simulated = simulateSpendResult({
+        policy,
+        allowlisted: Boolean(allowlisted),
+        code: preflight.code,
+        amount,
+        ledger: preflight.ledger,
+        nowSec: nowSec(),
+      });
+      return c.json({ success: true as const, ...simulated });
+    } catch (err) {
+      return errorResponse(c, err);
     }
-    return c.json({ success: true, policy: result });
-  } catch (err: any) {
-    return c.json({ error: err.message }, 500);
-  }
-});
+  });
 
-// Set policy
-router.put('/:agent', async (c) => {
-  try {
-    const agent = c.req.param('agent');
-    const input = await c.req.json();
+  // Get policy for agent
+  router.get('/:agent', async (c) => {
+    try {
+      const agent = parseAddress(c.req.param('agent'), 'agent');
+      const policy = await chain.getPolicy(agent);
+      if (!policy) {
+        return c.json(
+          { success: false, code: 'NO_POLICY', error: 'No policy found for this agent' },
+          404,
+        );
+      }
+      return c.json({ success: true, policy: serializePolicy(policy) });
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
 
-    const result = await chain.setPolicy({
-      owner: input.owner ?? config.deployment.deployer ?? '',
-      agent: agent,
-      token: input.token ?? '',
-      perTxCap: BigInt(input.perTxCap ?? '0'),
-      dailyCap: BigInt(input.dailyCap ?? '0'),
-      allowlistOnly: input.allowlistOnly ?? false,
-    });
+  // Create/update policy
+  router.put('/:agent', async (c) => {
+    try {
+      const agent = parseAddress(c.req.param('agent'), 'agent');
+      const body = await readJson(c);
+      const token =
+        body.token === undefined || body.token === null || body.token === ''
+          ? config.token.contractId
+          : parseContractAddress(body.token, 'token');
+      const perTxCap = parseCap(body.perTxCap, 'perTxCap');
+      const dailyCap = parseCap(body.dailyCap, 'dailyCap');
+      const allowlistOnly = parseOptionalBoolean(body.allowlistOnly, 'allowlistOnly', false);
+      const owner = chain.publicKey('owner');
 
-    return c.json({
-      success: true,
-      hash: result.hash,
-      ledger: result.ledger,
-    });
-  } catch (err: any) {
-    return c.json({ error: err.message }, 500);
-  }
-});
+      const result = await chain.setPolicy({
+        owner,
+        agent,
+        token,
+        perTxCap,
+        dailyCap,
+        allowlistOnly,
+      });
 
-// Pause/unpause policy
-router.post('/:agent/pause', async (c) => {
-  try {
-    const agent = c.req.param('agent');
-    const input = await c.req.json();
-    const paused = input.paused ?? true;
+      return c.json({
+        success: true,
+        hash: result.hash,
+        ledger: result.ledger,
+        result: toJsonSafe(result.result ?? null),
+      });
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
 
-    const result = await chain.setPaused(agent, paused);
+  // Pause/unpause policy
+  router.post('/:agent/pause', async (c) => {
+    try {
+      const agent = parseAddress(c.req.param('agent'), 'agent');
+      const body = await readJson(c);
+      const paused = parseOptionalBoolean(body.paused, 'paused', true);
+      const result = await chain.setPaused(agent, paused);
+      return c.json({
+        success: true,
+        hash: result.hash,
+        ledger: result.ledger,
+        result: toJsonSafe(result.result ?? null),
+      });
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
 
-    return c.json({
-      success: true,
-      hash: result.hash,
-      ledger: result.ledger,
-    });
-  } catch (err: any) {
-    return c.json({ error: err.message }, 500);
-  }
-});
+  // Allowlist add/remove
+  router.post('/:agent/allowlist', async (c) => {
+    try {
+      const agent = parseAddress(c.req.param('agent'), 'agent');
+      const body = await readJson(c);
+      const seller = parseAddress(body.seller, 'seller');
+      const allowed = parseOptionalBoolean(body.allowed, 'allowed', true);
+      const result = await chain.setAllowed(agent, seller, allowed);
+      return c.json({
+        success: true,
+        hash: result.hash,
+        ledger: result.ledger,
+        result: toJsonSafe(result.result ?? null),
+      });
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
 
-// Allowlist add/remove
-router.post('/:agent/allowlist', async (c) => {
-  try {
-    const agent = c.req.param('agent');
-    const input = await c.req.json();
-    const allowed = input.allowed ?? true;
+  return router;
+}
 
-    const result = await chain.setAllowed(agent, input.seller ?? '', allowed);
-
-    return c.json({
-      success: true,
-      hash: result.hash,
-      ledger: result.ledger,
-    });
-  } catch (err: any) {
-    return c.json({ error: err.message }, 500);
-  }
-});
-
-// Simulate spend
-router.post('/simulate', async (c) => {
-  try {
-    const input = await c.req.json();
-
-    const result = await chain.checkSpend(input.agent ?? '', input.seller ?? '', BigInt(input.amount ?? '0'));
-
-    return c.json({
-      success: true,
-      allowed: result.code === 0,
-      code: result.code,
-      reason: policyReason(result.code)?.reason ?? 'Unknown',
-      ledger: result.ledger,
-      agent: input.agent,
-      seller: input.seller,
-      amount: input.amount,
-    });
-  } catch (err: any) {
-    return c.json({ error: err.message }, 500);
-  }
-});
-
-export default router;
+export { policyPreflight, policyReason, simulateSpendResult };
+export type { PoliciesChain };
+export default createPoliciesRouter;

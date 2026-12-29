@@ -190,3 +190,20 @@
   - approve tx 06eb2aae5b280549043515605116f7072708d5cf47b27f71e8c1545ae3b6a465 ledger 6464195 -> final state Released
   - 4 job events indexed 0.51s after approve; 4 receipts rows with matching tx hashes; CSV 200 text/csv 5 rows valid RFC4180 with canonical deliver receipt; restart persistence cursor 0027763514709901311-4294967295 -> 0027763519004868607-4294967295, events 4 after restart and 4 after re-poll (no duplicates).
 - Truthful queue: 10/24 done (41.7%). Next P3-T4.
+
+## 2026-12-29T01:03Z - P3-T4 COMPLETE (policy API + dry-run simulator + fund preflight)
+
+- Implemented `backend/src/policy.ts`, rewrote `backend/src/routes/policies.ts` as `createPoliciesRouter`, mounted at `/api/policies` in `backend/src/server.ts`, added jobs fund preflight (`checkSpend` -> 422 POLICY_REJECTED for codes != 0/1, local state/deadline checks first), and `backend/test/p3t4.test.ts` (26 tests).
+- Blind judge first pass 70/100 (BLOCK) with gaps: uncommitted/no evidence, fund preflight precedence, i128 bounds, dead helper, missing edge tests. Fixed: state/deadline validation before preflight (409 INVALID_STATE / 422 DEADLINE_PASSED), i128 range validation in parseInteger, policyPreflight wired into simulator, consistent `result` field on pause/allowlist, added 4 regression tests, docs/README limitations updated.
+- Verification: `npx tsc -p tsconfig.json --noEmit` exit 0; `npx tsx --test test/*.test.ts` -> tests 75, suites 15, pass 75, fail 0.
+- Real testnet proof (job 6, isolated temp SQLite, port 8793, all txs SUCCESS via Soroban RPC getTransaction):
+  - PUT policy a9166167a77a38b30e7cadd390b71b9e9470f5f01b3596b0178dee6bd90bd325 ledger 6496421
+  - allowlist ae2b3db3e7208953ce6b228fe1dd55f4ca0ef92fe8e3a19ec1813fe2687d8092 ledger 6496422
+  - pause 13b2ac96db0fe40c1625304464e2625812855b29554a1d1e1fd151fdddfdc87c ledger 6496423
+  - create job 6 0a9f18dd0827b444a5edd4c331f2e9b09d9aa93e9e50736cf59e9077465048d0 ledger 6496424
+  - fund while paused -> 422 POLICY_REJECTED (decoded Paused code 2), no fund tx, job stayed Created
+  - unpause ceb03896535ef8e6ecc19a0fa99d98a43d45a638467f3c790048e1236c0169f7 ledger 6496425
+  - fund after unpause e1afbf7a31c8b6c6b0f01e5553da0a68327490d62c1ffa4ab1f2377e3cae4369 ledger 6496426 -> state Funded
+  - simulator before/after: 5 SellerNotAllowed -> 0 OK; 4 PerTxCapExceeded; 2 Paused; 0 after unpause.
+- Honest limitation: policy enforcement at funding is a backend preflight of on-chain check_spend (v0.2 escrow fund() hook still stub/unlinked -> TOCTOU window documented in README); policy mutation routes use server-held owner key and are not authenticated (demo-only).
+- Truthful queue: 11/24 done (45.8%). Next P3-T5 x402.

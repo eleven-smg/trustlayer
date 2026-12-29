@@ -244,7 +244,8 @@
         "P3-T1",
         "P3-T2"
       ],
-      "status": "todo",
+      "status": "done",
+      "updated_at": "2026-12-29",
       "files": [
         "backend/src/routes/policies.ts",
         "backend/src/policy.ts"
@@ -521,7 +522,7 @@
   ],
   "current_version": "v0.3",
   "current_phase": "P3",
-  "current_task": "P3-T4: Policy API + on-chain dry-run simulator",
-  "last_commit": "53c2085",
+  "current_task": "P3-T5: x402 paywall + verifier + replay guard",
+  "last_commit": "6d031a8",
   "updated_at": "2026-12-29"
 }
