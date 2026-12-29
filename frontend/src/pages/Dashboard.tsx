@@ -509,48 +509,50 @@ export default function Dashboard() {
                 job.tx.create;
               return (
                 <li key={job.id}>
-                  <a href={`#/jobs/${job.id}`} className="tl-focus group block rounded-2xl">
-                    <Card hover className="h-full">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs text-slate-500">#{job.id}</span>
-                            <Badge tone={jobStateTone(job.state)}>{stateLabel(job.state)}</Badge>
-                            {isTerminal(job.state) ? null : (
-                              <span className="inline-flex h-1.5 w-1.5 rounded-full bg-brand-400" title="Active" />
-                            )}
-                          </div>
-                          <h3 className="mt-2 truncate text-sm font-semibold text-slate-100 group-hover:text-brand-200">
+                  <Card hover className="group h-full">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs text-slate-500">#{job.id}</span>
+                          <Badge tone={jobStateTone(job.state)}>{stateLabel(job.state)}</Badge>
+                          {isTerminal(job.state) ? null : (
+                            <span className="inline-flex h-1.5 w-1.5 rounded-full bg-brand-400" title="Active" />
+                          )}
+                        </div>
+                        <h3 className="mt-2 truncate text-sm font-semibold text-slate-100">
+                          <a href={`#/jobs/${job.id}`} className="tl-focus hover:text-brand-200">
                             {job.spec || 'Untitled job'}
-                          </h3>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <p className="font-mono text-sm font-semibold text-white">{formatAmount(job.amount, symbol)}</p>
-                          <p className="mt-1 text-[11px] text-slate-500">{relativeTime(job.updatedAt)}</p>
-                        </div>
+                          </a>
+                        </h3>
                       </div>
-                      <dl className="mt-4 grid grid-cols-2 gap-2 text-[11px]">
-                        <div>
-                          <dt className="text-slate-500">Buyer</dt>
-                          <dd className="mt-0.5 font-mono text-slate-300" title={job.buyer}>
-                            {shortKey(job.buyer, 5, 4)}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-slate-500">Seller</dt>
-                          <dd className="mt-0.5 font-mono text-slate-300" title={job.seller}>
-                            {shortKey(job.seller, 5, 4)}
-                          </dd>
-                        </div>
-                      </dl>
-                      <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-800/70 pt-3 text-[11px] text-slate-500">
-                        <span className="flex items-center gap-1.5">
-                          Latest tx <TxLink hash={lastTx} />
-                        </span>
-                        <span className="font-medium text-brand-300">Open job →</span>
+                      <div className="shrink-0 text-right">
+                        <p className="font-mono text-sm font-semibold text-white">{formatAmount(job.amount, symbol)}</p>
+                        <p className="mt-1 text-[11px] text-slate-500">{relativeTime(job.updatedAt)}</p>
                       </div>
-                    </Card>
-                  </a>
+                    </div>
+                    <dl className="mt-4 grid grid-cols-2 gap-2 text-[11px]">
+                      <div>
+                        <dt className="text-slate-500">Buyer</dt>
+                        <dd className="mt-0.5 font-mono text-slate-300" title={job.buyer}>
+                          {shortKey(job.buyer, 5, 4)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Seller</dt>
+                        <dd className="mt-0.5 font-mono text-slate-300" title={job.seller}>
+                          {shortKey(job.seller, 5, 4)}
+                        </dd>
+                      </div>
+                    </dl>
+                    <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-800/70 pt-3 text-[11px] text-slate-500">
+                      <span className="flex items-center gap-1.5">
+                        Latest tx <TxLink hash={lastTx} />
+                      </span>
+                      <a href={`#/jobs/${job.id}`} className="tl-focus font-medium text-brand-300 hover:text-brand-200">
+                        Open job →
+                      </a>
+                    </div>
+                  </Card>
                 </li>
               );
             })}

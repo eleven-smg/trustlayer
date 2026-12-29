@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import type { CreateJobChainInput, TxResult } from '../chain.js';
+import type { ChainJob, CreateJobChainInput, TxResult } from '../chain.js';
 import { Store, type JobRow, type JobTxHashes, type ReceiptRow } from '../db.js';
 import {
   applyBps,
@@ -19,6 +19,8 @@ import {
   receiptHash as computeReceiptHash,
   sha256Hex,
   signReceipt,
+  verifyReceipt,
+  verifyReceiptJson,
   type EscrowReceiptAction,
   type SignedReceipt,
 } from '../receipts.js';
@@ -43,6 +45,8 @@ export interface JobsChain {
   expire(jobId: number): Promise<TxResult>;
   /** Optional policy dry-run (present on SorobanChain; older fakes may omit it). */
   checkSpend?(agent: string, seller: string, amount: bigint): Promise<{ code: number; ledger: number }>;
+  /** Optional on-chain job snapshot for verification (present on SorobanChain; older fakes may omit it). */
+  getJob?(jobId: number): Promise<ChainJob | null>;
 }
 
 export interface JobsRouterDeps {
@@ -758,6 +762,163 @@ export function createJobsRouter(deps: JobsRouterDeps): Hono {
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': `attachment; filename="job-${id}-receipts.csv"`,
     });
+  });
+
+  // Deliverable payload + signed receipt saved off-chain at delivery time
+  router.get('/jobs/:id/deliverable', (c) => {
+    const id = parseJobId(c.req.param('id'));
+    if (id === null) return c.json({ success: false, error: 'Invalid job id' }, 400);
+    const job = store.getJob(id);
+    if (!job) return c.json({ success: false, error: 'Job not found' }, 404);
+    const deliverable = store.getDeliverable(id);
+    if (!deliverable) {
+      return c.json({ success: false, code: 'NO_DELIVERABLE', error: 'No deliverable recorded for this job yet.' }, 404);
+    }
+    return c.json({ success: true, jobId: id, deliverable });
+  });
+
+  // Live on-chain job snapshot (Soroban RPC get_job)
+  router.get('/jobs/:id/onchain', async (c) => {
+    try {
+      const id = parseJobId(c.req.param('id'));
+      if (id === null) return c.json({ success: false, error: 'Invalid job id' }, 400);
+      if (!chain.getJob) {
+        return c.json(
+          { success: false, code: 'NOT_SUPPORTED', error: 'On-chain job reads are not supported by this chain adapter.' },
+          503,
+        );
+      }
+      const onChain = await chain.getJob(id);
+      return c.json({
+        success: true,
+        jobId: id,
+        onChain: onChain ? { ...onChain, amount: onChain.amount.toString() } : null,
+      });
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
+
+  /**
+   * Delivery verifier. Accepts a raw payload, a delivery hash, and a receipt
+   * (object or JSON string). When a job id is available it fetches the
+   * on-chain job and runs the granular hash/signature/binding checks.
+   */
+  router.post('/verify', async (c) => {
+    try {
+      const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+
+      const hasReceipt = body.receipt !== undefined && body.receipt !== null && body.receipt !== '';
+      const hasReceiptJson = typeof body.receiptJson === 'string' && body.receiptJson.trim() !== '';
+      if (!hasReceipt && !hasReceiptJson) {
+        return c.json({ success: false, error: 'receipt or receiptJson is required.' }, 400);
+      }
+
+      const payload = typeof body.payload === 'string' ? body.payload : undefined;
+      const providedDeliveryHash =
+        typeof body.deliveryHash === 'string' && body.deliveryHash.trim() !== ''
+          ? body.deliveryHash.trim().toLowerCase()
+          : null;
+      if (providedDeliveryHash && !isHex32(providedDeliveryHash)) {
+        return c.json({ success: false, error: 'deliveryHash must be 64 hex characters.' }, 400);
+      }
+
+      let receiptObject: unknown = hasReceipt ? body.receipt : undefined;
+      if (!hasReceipt && hasReceiptJson) {
+        try {
+          receiptObject = JSON.parse(body.receiptJson as string);
+        } catch {
+          receiptObject = null;
+        }
+      }
+
+      const bodyJobId =
+        typeof body.jobId === 'number' && Number.isSafeInteger(body.jobId) && body.jobId > 0
+          ? body.jobId
+          : typeof body.jobId === 'string' && /^\d+$/.test(body.jobId) && Number(body.jobId) > 0
+            ? Number(body.jobId)
+            : null;
+      const receiptJobId =
+        receiptObject && typeof receiptObject === 'object' && !Array.isArray(receiptObject) &&
+        Number.isSafeInteger((receiptObject as Record<string, unknown>).job_id)
+          ? Number((receiptObject as Record<string, unknown>).job_id)
+          : null;
+      const jobId = bodyJobId ?? receiptJobId;
+
+      let onChain: (Omit<ChainJob, 'amount'> & { amount: string }) | null = null;
+      let onChainError: string | null = null;
+      if (jobId && chain.getJob) {
+        try {
+          const snapshot = await chain.getJob(jobId);
+          if (snapshot) onChain = { ...snapshot, amount: snapshot.amount.toString() };
+          else onChainError = `Job #${jobId} was not found on-chain.`;
+        } catch (err) {
+          onChainError = err instanceof Error ? err.message : String(err);
+        }
+      } else if (jobId && !chain.getJob) {
+        onChainError = 'On-chain job reads are not supported by this chain adapter.';
+      }
+
+      const jobContext = onChain
+        ? {
+            buyer: onChain.buyer,
+            seller: onChain.seller,
+            amount: onChain.amount,
+            token: onChain.token,
+            specHash: onChain.specHash,
+            deliveryHash: onChain.deliveryHash,
+            receiptHash: onChain.receiptHash,
+            deliveredAt: onChain.deliveredAt > 0 ? onChain.deliveredAt : null,
+          }
+        : undefined;
+      const verifyOpts = { payload, job: jobContext };
+      const result = hasReceiptJson && !hasReceipt
+        ? verifyReceiptJson(body.receiptJson as string, verifyOpts)
+        : verifyReceipt(receiptObject, verifyOpts);
+
+      const receipt = result.receipt;
+      let providedDeliveryHashMatch: boolean | null = null;
+      if (providedDeliveryHash) {
+        providedDeliveryHashMatch = receipt !== null && receipt.delivery_hash.toLowerCase() === providedDeliveryHash;
+      }
+      const errors = [...result.errors];
+      if (providedDeliveryHashMatch === false) {
+        errors.push('Provided delivery hash does not match receipt.delivery_hash.');
+      }
+      if (jobId && !onChain && !onChainError) {
+        errors.push('On-chain job context was not available.');
+      } else if (jobId && onChainError) {
+        errors.push(onChainError);
+      }
+      const onChainChecked = Boolean(onChain);
+      const valid =
+        result.valid &&
+        (providedDeliveryHashMatch === null || providedDeliveryHashMatch) &&
+        (jobId ? onChainChecked : false);
+
+      const computedPayloadHash = payload !== undefined ? sha256Hex(Buffer.from(payload, 'utf8')) : null;
+
+      return c.json({
+        success: true,
+        valid,
+        jobId: jobId ?? null,
+        checks: {
+          ...result.checks,
+          providedDeliveryHashMatch,
+          onChainJobFound: jobId ? onChainChecked : null,
+        },
+        errors,
+        canonical: result.canonical,
+        computedPayloadHash,
+        computedReceiptHash: result.checks.computedReceiptHash || null,
+        receipt,
+        onChain,
+        onChainError,
+        onChainChecked,
+      });
+    } catch (err) {
+      return errorResponse(c, err);
+    }
   });
 
   return router;

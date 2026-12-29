@@ -42,6 +42,12 @@ export interface X402TxSummary {
 export interface X402Chain {
   getTransaction(hash: string): Promise<X402TxSummary | null>;
   publicKey(role: SignerRole): string;
+  /** Optional demo-mode helper used by the UI playground (buyer-signed SEP-41 transfer). */
+  transferToken?(
+    role: SignerRole,
+    to: string,
+    amount: bigint,
+  ): Promise<{ hash: string; ledger: number | null; result: unknown }>;
 }
 
 export interface X402Challenge {

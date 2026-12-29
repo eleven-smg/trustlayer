@@ -308,3 +308,26 @@ Date: 2026-12-29 (UTC). Same isolated backend port 8801. Frontend `Policies.tsx`
 - Pause/unpause via API: pause tx `561f644a483d3badb6c55c45325abe39fe609389a98c8a9999e6983534d8915a` (ledger 6506268) -> simulator returned `allowed: false`, `code: 2 Paused`, reason `The owner has paused this agent policy.`; unpause tx `2b4b87df76248edb92fed125e13652aa52ef9b9006ca16c53b4140c9a9bf89ba` (ledger 6506269) -> simulator returned `allowed: true`, `code: 0 OK`.
 - Pause-blocks-fund behavior (`POLICY_REJECTED` with no tx) is proven live in section 8 (P3-T4) and covered by backend tests; `PUT /api/policies/:agent` cap edits are proven live in section 10 seed run 1.
 - Frontend typecheck + `vite build` exit 0 after Policies page wiring.
+
+## 15. P4-T4 — Receipts ledger, verifier, x402 playground + P4-T2 UI dispute/resolve click
+
+Date: 2026-12-29 (UTC). Isolated backend port 8801 + Vite dev server port 5180; UI driven with headless Chrome over CDP (`ui-proof.mjs`, `quick-check.mjs` in temp; screenshots `job16-resolved.png`, `receipts-all.png`, `verify-valid.png`, `verify-tampered.png`, `x402-playground.png`).
+
+Backend additions:
+- `GET /api/jobs/:id/deliverable` — returns stored delivery payload, `deliveryHash`, and stored receipt JSON.
+- `GET /api/jobs/:id/onchain` — returns live Soroban `get_job` snapshot via RPC.
+- `POST /api/verify` — verifies a receipt against provided payload / deliveryHash / jobId using `verifyReceiptJson`, plus on-chain `get_job` cross-check; returns per-check booleans, errors, computed hashes, and on-chain snapshot.
+- `POST /api/x402/demo-pay` (demo mode only) — buyer key sends a real SEP-41 TUSD transfer to the resource payee and returns the `X-PAYMENT` payload shape `{scheme:'exact', network, txHash, from, nonce}`. `X402Chain` gained optional `transferToken` for this.
+
+Live API proof:
+- `GET /api/jobs/14/deliverable` returned payload `P4-T2 UI delivery payload`, deliveryHash `bd8063e68e22ccecc525838c48c9675ad5f1f4f14abefd7f0182cf1021c99738`, and a 13-key receipt.
+- `POST /api/verify` for job 14: `valid: true`, all checks true, `errors: []`. With the payload suffixed ` tampered`: `valid: false`, `payloadHashMatch: false`, error `Delivered payload hash does not match receipt.delivery_hash.`
+- x402 flow: unpaid GET -> HTTP 402 with nonce `3cfd99b36994822fc02d92be94a71e07`, amount `500000`, `PAYMENT-REQUIRED` header; `POST /api/x402/demo-pay` -> tx `bafaac2610ce96bc6e3237d333358306662b2a337bf47818528e97d1534f053a` (ledger 6506391, from buyer); paid GET -> HTTP 200 data signal `BUY`, receiptHash `d418ec98e03c16ac2f0c9569e1a0d032e6ffc671f269233be5628529934a813f`, `X-PAYMENT-RESPONSE` header; replay of the same payment -> HTTP 409 `X402_REPLAY` (`This challenge has already been used.`).
+
+UI proof (headless Chrome CDP, 1440x1100):
+- P4-T2 gap closed: Job #16 created/funded/delivered via API (`create 5bbfe5b7...`, `fund 4f2e3c31...`, `deliver 06b56946...`), then in the UI clicked `Dispute delivery` -> state `Disputed` with reason hash `a9ff63e9...`, set buyer refund bps to 2500, clicked `Resolve dispute` -> state `Resolved`, `buyerRefund 2500`, `sellerPayout 7500`, final screen `Job #16 is final` (screenshot `job16-resolved.png`).
+- Receipts page (`#/receipts`): 13 rows shown initially; summary cards `13 verified · 0 unverified`, `12 escrow receipts`, `x402 payments 1`; filter `x402` -> 1 row; `View` opened modal containing `Stored receipt JSON` and `Copy JSON`; `Download CSV` saved `trustlayer-receipts.csv` (11209 bytes, CSV endpoint returned 4 lines for `kind=x402`; 14 receipts total via API).
+- Verify page (`#/verify/job/14`): auto-loaded deliverable -> `Valid receipt` with granular Pass checks (receipt structure, signer matches seller, Ed25519 signature, payload hash, on-chain job found, delivery hash, receipt hash, parties/amount/spec, delivered-at, provided delivery hash); tampering the payload -> `Invalid receipt` with `Delivered payload hash does not match receipt.delivery_hash.`; reload -> valid again.
+- x402 playground in the UI: `Request 402 challenge` -> HTTP 402 with `PAYMENT-REQUIRED header`; `Pay with demo buyer` -> HTTP 200 `Data unlocked`; `Replay payment` -> `Rejected with HTTP 409 X402_REPLAY: This challenge has already been used.` (screenshots `x402-playground.png`).
+- Dashboard nested-anchor hydration warning found and fixed in `frontend/src/pages/Dashboard.tsx` (job card title and `Open job` link are now separate anchors; `TxLink` no longer nested inside the card link). Re-check: `a a` count 0, console errors `[]`, page errors `[]`; Dashboard shows #16 `Resolved`, Receipts 14 rows, Verify valid.
+- Checks run: backend `npx tsc --noEmit` exit 0; targeted backend tests `test/x402.test.ts test/p3t3.test.ts test/p3t4.test.ts test/receipts.test.ts` = 92 tests / 19 suites pass, 0 fail; `npm run build:web` (tsc + vite build) exit 0 (dist 1.02 kB HTML, 45.38 kB CSS, 337.66 kB JS).

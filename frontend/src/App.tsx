@@ -7,6 +7,8 @@ import Dashboard from './pages/Dashboard';
 import JobDetail from './pages/JobDetail';
 import Overview from './pages/Overview';
 import Policies from './pages/Policies';
+import Receipts from './pages/Receipts';
+import Verify from './pages/Verify';
 
 function RoutePlaceholder({ title, description }: { title: string; description: string }) {
   return (
@@ -44,19 +46,10 @@ function Router() {
   } else if (segments[0] === 'policies') {
     page = <Policies />;
   } else if (segments[0] === 'receipts') {
-    page = (
-      <RoutePlaceholder
-        title="Receipts"
-        description="Seller-signed delivery receipts, x402 payment proofs and CSV exports."
-      />
-    );
+    page = <Receipts />;
   } else if (segments[0] === 'verify') {
-    page = (
-      <RoutePlaceholder
-        title="Verify delivery"
-        description="Paste a payload, delivery hash and receipt to verify hash, signature and on-chain binding."
-      />
-    );
+    const routeJobId = segments[1] === 'job' && segments[2] ? Number(segments[2]) : Number.NaN;
+    page = <Verify initialJobId={Number.isInteger(routeJobId) && routeJobId > 0 ? routeJobId : undefined} />;
   } else {
     page = (
       <RoutePlaceholder

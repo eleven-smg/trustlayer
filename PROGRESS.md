@@ -258,3 +258,11 @@
 - P4-T2: Dashboard jobs list/stats/policy summary/filters/create-job modal and JobDetail lifecycle stepper, role actions, indexed event log, receipts/CSV and details implemented. Live UI job #14 created/funded/delivered/approved on Stellar testnet (tx hashes in EVIDENCE section 13); final state Released. Job #15 created/funded/delivered via API and left Delivered for dispute/resolve UI path (dispute/resolve UI click not re-captured due browse relay timeouts; backend flow proven in section 10).
 - P4-T3: `GET /api/health` roles, `GET /api/policies/:agent/allowlist`, route-triggered policy/allowlist SQLite sync, and Policies page (policy card, cap edit, pause, allowlist editor, dry-run simulator/presets) implemented and typechecked/built. Live simulator allowed/rejected codes (0/2/4/5) and pause/unpause tx hashes captured in EVIDENCE section 14.
 - 17/24 tasks done; next P4-T4.
+
+## 2026-12-29T16:00Z — P4-T4 COMPLETE (receipts ledger + CSV + verifier + x402 playground)
+
+- Backend: `/api/jobs/:id/deliverable`, `/api/jobs/:id/onchain`, `POST /api/verify`, `POST /api/x402/demo-pay` (demo-only buyer transfer); `X402Chain.transferToken` optional.
+- Frontend: `Receipts.tsx` (summary cards, filters, search, table, JSON modal/copy, CSV download), `Verify.tsx` (job deliverable auto-load, paste payload/hash/receipt verifier with granular checks, on-chain snapshot, x402 challenge→demo pay→data/receipt→409 replay playground), routes wired in `App.tsx`, API client types/methods in `api.ts`. Fixed nested `<a>` hydration warning in `Dashboard.tsx`.
+- Live proof on 8801 + 5180 in EVIDENCE section 15 (x402 demo tx `bafaac2610ce96bc6e3237d333358306662b2a337bf47818528e97d1534f053a` ledger 6506391; verify job 14 valid/tampered; receipts CSV 11209 bytes; UI dispute/resolve click on job 16).
+- Checks: targeted backend tests 92 tests/19 suites pass; `npm run build:web` exit 0; headless Chrome console/page errors `[]`.
+- 18/24 tasks done; next P4-T5.

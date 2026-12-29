@@ -27,7 +27,7 @@ export interface X402RouterDeps {
   config: Config;
 }
 
-type X402Status = 200 | 400 | 402 | 404 | 409 | 422 | 500 | 502 | 503 | 504;
+type X402Status = 200 | 400 | 402 | 403 | 404 | 409 | 422 | 500 | 502 | 503 | 504;
 
 function respond(
   c: Context,
@@ -53,6 +53,7 @@ function errorResponse(c: Context, err: unknown) {
   };
   if (status === 400) return respond(c, 400, payload);
   if (status === 402) return respond(c, 402, payload);
+  if (status === 403) return respond(c, 403, payload);
   if (status === 404) return respond(c, 404, payload);
   if (status === 409) return respond(c, 409, payload);
   if (status === 422) return respond(c, 422, payload);
@@ -294,6 +295,95 @@ export function createX402Router(deps: X402RouterDeps): Hono {
 
   router.get('/x402/data', handlePremiumRequest);
   router.get('/x402/challenge', handlePremiumRequest);
+
+  /**
+   * Demo-mode playground helper: sends the buyer's real SEP-41 transfer for an
+   * existing challenge and returns the X-PAYMENT payload for the client to
+   * retry `GET /api/x402/data` with. Disabled outside demo asset mode.
+   */
+  router.post('/x402/demo-pay', async (c) => {
+    try {
+      if (config.assetMode !== 'demo') {
+        return respond(c, 403, {
+          success: false,
+          code: 'DEMO_ONLY',
+          error: 'The demo-pay helper is only available in demo asset mode. Sign the transfer with a wallet instead.',
+        });
+      }
+      if (!chain.transferToken) {
+        return respond(c, 503, {
+          success: false,
+          code: 'NOT_SUPPORTED',
+          error: 'This chain adapter does not support the demo-pay transfer helper.',
+        });
+      }
+      const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+      const nonce = typeof body.nonce === 'string' ? body.nonce.trim().toLowerCase() : '';
+      if (!/^[0-9a-f]{32}$/.test(nonce)) {
+        return respond(c, 400, {
+          success: false,
+          code: 'X402_BAD_NONCE',
+          error: 'nonce must be 32 hex characters from a PAYMENT-REQUIRED challenge.',
+        });
+      }
+      const challenge = store.getX402Challenge(nonce);
+      if (!challenge) {
+        return respond(c, 404, {
+          success: false,
+          code: 'X402_CHALLENGE_UNKNOWN',
+          error: 'No challenge exists for this nonce. Request a fresh challenge.',
+        });
+      }
+      if (challenge.usedAt !== null) {
+        return respond(c, 409, {
+          success: false,
+          code: 'X402_REPLAY',
+          error: 'This challenge has already been used.',
+          details: { nonce, usedAt: challenge.usedAt },
+        });
+      }
+      const now = nowSec();
+      if (challenge.expiresAt <= now) {
+        return respond(c, 402, {
+          success: false,
+          code: 'X402_CHALLENGE_EXPIRED',
+          error: 'This challenge has expired. Request a fresh challenge.',
+          details: { nonce, expiresAt: challenge.expiresAt },
+        });
+      }
+      const payTo = chain.publicKey('seller');
+      const mismatch = challengeConfigMismatch(challenge, config, payTo);
+      if (mismatch) {
+        return respond(c, 400, {
+          success: false,
+          code: 'X402_CHALLENGE_MISMATCH',
+          error: mismatch,
+          details: { nonce },
+        });
+      }
+
+      const from = chain.publicKey('buyer');
+      const result = await chain.transferToken('buyer', challenge.payTo, BigInt(challenge.amount));
+      const explorerUrl = `${config.explorerBase.replace(/\/+$/, '')}/tx/${result.hash}`;
+      return respond(c, 200, {
+        success: true,
+        payment: {
+          scheme: 'exact',
+          network: x402Network(config),
+          txHash: result.hash,
+          from,
+          nonce,
+        },
+        txHash: result.hash,
+        ledger: result.ledger,
+        from,
+        nonce,
+        explorerUrl,
+      });
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
 
   return router;
 }

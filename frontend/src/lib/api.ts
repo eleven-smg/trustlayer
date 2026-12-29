@@ -244,6 +244,84 @@ export interface SignedReceipt {
   signer: string;
 }
 
+export interface Deliverable {
+  jobId: number;
+  payload: string;
+  payloadFormat: 'text' | 'json';
+  deliveryHash: string;
+  receipt: Record<string, unknown>;
+  verifiedPayloadHash: boolean;
+  createdAt: number;
+}
+
+export interface OnChainJob {
+  id: number;
+  buyer: string;
+  seller: string;
+  token: string;
+  amount: string;
+  deadline: number;
+  challengeWindow: number;
+  arbiter: string;
+  specHash: string;
+  state: JobState;
+  createdAt: number;
+  fundedAt: number;
+  deliveredAt: number;
+  resolvedAt: number;
+  deliveryHash: string | null;
+  receiptHash: string | null;
+  disputeReasonHash: string | null;
+  buyerRefundBps: number;
+}
+
+export interface VerifyChecks {
+  structureValid: boolean;
+  signerIsSeller: boolean;
+  signatureValid: boolean;
+  computedReceiptHash: string;
+  payloadHashMatch: boolean | null;
+  onChainDeliveryHashMatch: boolean | null;
+  onChainReceiptHashMatch: boolean | null;
+  jobBindingMatch: boolean | null;
+  deliveredAtPlausible: boolean | null;
+  providedDeliveryHashMatch: boolean | null;
+  onChainJobFound: boolean | null;
+}
+
+export interface VerifyResponse {
+  success: true;
+  valid: boolean;
+  jobId: number | null;
+  checks: VerifyChecks;
+  errors: string[];
+  canonical: string | null;
+  computedPayloadHash: string | null;
+  computedReceiptHash: string | null;
+  receipt: SignedReceipt | null;
+  onChain: OnChainJob | null;
+  onChainError: string | null;
+  onChainChecked: boolean;
+}
+
+export interface VerifyInput {
+  payload?: string;
+  deliveryHash?: string;
+  receipt?: unknown;
+  receiptJson?: string;
+  jobId?: number;
+}
+
+export interface X402DemoPayResult {
+  success: true;
+  payment: X402Payment;
+  txHash: string;
+  ledger: number | null;
+  from: string;
+  nonce: string;
+  explorerUrl: string;
+}
+
 export interface CreateJobInput {
   buyer?: string;
   seller?: string;
@@ -412,6 +490,18 @@ export const api = {
   getJobTimeline: (id: number) =>
     request<{ success: true; jobId: number; events: JobEvent[]; timeline: TimelineEntry[] }>(`/jobs/${id}/timeline`),
 
+  getJobDeliverable: (id: number) =>
+    request<{ success: true; jobId: number; deliverable: Deliverable }>(`/jobs/${id}/deliverable`),
+
+  getJobOnchain: (id: number) =>
+    request<{ success: true; jobId: number; onChain: OnChainJob | null }>(`/jobs/${id}/onchain`),
+
+  verifyDelivery: (input: VerifyInput) =>
+    request<VerifyResponse>('/verify', {
+      method: 'POST',
+      body: jsonBody(input),
+    }),
+
   getJobReceipts: async (id: number): Promise<Receipt[]> => {
     const data = await request<{ success: true; jobId: number; receipts: Receipt[] }>(`/jobs/${id}/receipts`);
     return data.receipts;
@@ -488,6 +578,13 @@ export const api = {
     }
     return { challenge: body.challenge, rawHeader: res.headers.get('PAYMENT-REQUIRED') };
   },
+
+  /** Demo-mode helper: backend sends the buyer's testnet transfer and returns the X-PAYMENT payload. */
+  demoPayX402: (nonce: string) =>
+    request<X402DemoPayResult>('/x402/demo-pay', {
+      method: 'POST',
+      body: jsonBody({ nonce }),
+    }),
 
   payX402: async (payment: X402Payment, symbol = 'TUSD') => {
     const header = btoa(JSON.stringify(payment));
