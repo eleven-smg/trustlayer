@@ -51,6 +51,8 @@
 - `docs/assets/demo-storyboard.json` — recording storyboard
 
 ## Commits
+- `326a7fb` — docs(P8-T1): final state sync, STATE.json updated, v1.0 tag ready
+- `4355613` — docs(P8-T1): final state/queue sync before tag/push
 - `7da3c82` — docs(P8-T1): final state sync, all 24 tasks done, submission ready for DoraHacks
 - `4b8ec22` — docs(P8-T1): final state report, fresh-clone verification complete
 - `293a3ff` — docs(P8-T1): DONE.md submission guide, sync package-lock.json from fresh clone
@@ -94,11 +96,16 @@ npm run judge -- --live  # seed + smoke verification (44/44 on-chain checks)
 - Local: `demo-video.mp4` (6.27 MB, 117.18 s, 1920×1080, H.264+AAC)
 - Also: `docs/assets/trustlayer-demo.mp4`
 
-## DoraHacks submission
-- **Repo**: https://github.com/eleven-smg/trustlayer
-- **Video upload**: To be done via DoraHacks UI
-- **Live/Installation instructions**: Local-run instructions above (or `npm run judge -- --live` for verification)
-- **Screenshot proof**: See `docs/screenshots/` for evidence of UI working
+## DoraHacks submission required actions
+
+1. **Login**: Open https://dorahacks.io/login in Chrome (logged in as eleven-smg)
+2. **Create BUIDL**: Go to https://dorahacks.io/hackathon/stellar-hacks-full-orbit/build
+3. **Fill submission**:
+   - **Repo URL**: https://github.com/eleven-smg/trustlayer
+   - **Demo video**: Upload `demo-video.mp4` (from repo root)
+   - **Live URL**: Use local run instructions above
+   - **Links**: Add repo link, video link after upload
+4. **Submit**: Save the submission
 
 ## Honest limitations
 - **No hosted backend** — API is local-only; run with `npm run dev:api`
