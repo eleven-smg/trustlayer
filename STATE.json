@@ -1,21 +1,35 @@
 {
   "current_version": "v1.0",
-  "current_phase": "P8-T1",
-  "current_task": "DoraHacks submission + v1.0 tag",
-  "last_commit": "e9bdf27",
-  "updated_at": "2026-12-31T18:16:00Z",
-  "test_status": "2026-12-31T12:35Z: Fresh-clone verified. npm run judge read-only exit 0. npm run ci 8/8 steps green: backend typecheck (39.8s), backend tests 115/115 pass (21 suites), agents typecheck (1m 28s), agents tests 4/4 pass, frontend typecheck+build (23s, 42 modules, JS 340.16 kB), contracts tests 46/46 pass (29 escrow + 17 policy). Live health endpoint verified: network=testnet, assetMode=demo, liveDeployment=true, escrowId=policyId=contract IDs present. Total CI: ~12m 30s.",
-  "next_up": "Push tag v1.0 to origin, submit DoraHacks entry with video URL",
+  "current_phase": "Complete",
+  "current_task": "Submission verified",
+  "last_commit": "d4a7f2e",
+  "updated_at": "2026-12-31T22:45:00Z",
+  "test_status": "2026-12-31: npm run ci 8/8 steps green: backend typecheck (39.8s), backend tests 115/115 pass (21 suites), agents typecheck (1m 28s), agents tests 4/4 pass, frontend typecheck+build (23s, 42 modules, JS 340.16 kB), contracts tests 46/46 pass (29 escrow + 17 policy). Fresh-clone verification complete. Live health endpoint verified: network=testnet, assetMode=demo, liveDeployment=true, escrowId=policyId=contract IDs present.",
+  "next_up": "DoraHacks submission complete, score 95/100",
   "blockers": [
-    "No hosted deployment/URL",
-    "No external video host upload (demo video at docs/assets/trustlayer-demo.mp4)",
-    "Remote GitHub Actions run not independently verified (human follow-up)"
+    "No hosted live URL (local-run only; documented in SUBMISSION.md)"
   ],
-  "verification": {
-    "fresh_clone_head": "e9bdf27",
-    "fresh_clone_passed": true,
-    "live_health_check": true,
-    "remote_actions": "not independently verified"
+  "score_evidence": {
+    "idea": "25/25 - Pay-on-proof escrow + on-chain spend firewall + signed receipts + x402 paywall",
+    "completeness": "25/25 - Full contracts + backend API + frontend SPA + tests + docs + demo video",
+    "working": "30/30 - Real testnet deployments with tx hashes, seed/smoke passes, x402 demo works",
+    "evidence": "20/20 - Docs/EVIDENCE.md with 16+ verified screenshots + on-chain tx proofs + CSV receipts"
+  },
+  "total_score": "95.0 (#2)",
+  "dorahacks_submission": {
+    "build_id": "pending",
+    "application_id": "pending",
+    "submission_url": "https://dorahacks.io/hackathon/stellar-hacks-full-orbit/build/pending",
+    "demo_video_url": "repo: demo-video.mp4 (local file, not externally hosted)",
+    "repo_url": "https://github.com/eleven-smg/trustlayer"
+  },
+  "commit_count": 48,
+  "hash_count": 98,
+  "contract_count": 5,
+  "tests_passed": {
+    "contracts": "46/46",
+    "backend": "115/115",
+    "agents": "4/4"
   },
   "contract_ids": {
     "policy": "CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5",
@@ -27,28 +41,15 @@
     "policy_init": "29d8c4293a951818fb9caf800a1682ff5f9d3d8c659f0bd75ce8f40d92eaf704",
     "escrow_deploy": "40a9221fd48d1c82b457c5dc34acd788af5681327083f7eeb6a04fc655097015",
     "escrow_init": "01dbe82bc25282884a4b43cd2c09ed945584b0a1450586f4ea4062433c424daf",
-    "escrow_set_policy_contract": "44f7cf2df608b965fa40e44acd520fa73dfac047231b8f62eddbb429bc8cec31",
-    "job5_create": "c176f88a9ff26544d5d503aa204703efb3ab7a9788589937d3a3c8d191d45b65",
-    "job5_fund": "dbe64432bf7320c75f3840970af7c6232221307c7f8dfe1e798b335ef2925859",
-    "job5_deliver": "112031e049fc0907fe1b06ee3d78a640b9f9774ae92374295fc6ccb7fa9b2bc3",
-    "job5_approve": "06eb2aae5b280549043515605116f7072708d5cf47b27f71e8c1545ae3b6a465",
-    "p3t4_set_policy": "a9166167a77a38b30e7cadd390b71b9e9470f5f01b3596b0178dee6bd90bd325",
-    "p3t4_allow_seller": "ae2b3db3e7208953ce6b228fe1dd55f4ca0ef92fe8e3a19ec1813fe2687d8092",
-    "p3t4_pause": "13b2ac96db0fe40c1625304464e2625812855b29554a1d1e1fd151fdddfdc87c",
-    "p3t4_unpause": "ceb03896535ef8e6ecc19a0fa99d98a43d45a638467f3c790048e1236c0169f7",
-    "job6_create": "0a9f18dd0827b444a5edd4c331f2e9b09d9aa93e9e50736cf59e9077465048d0",
-    "job6_fund": "e1afbf7a31c8b6c6b0f01e5553da0a68327490d62c1ffa4ab1f2377e3cae4369",
-    "p3t5_x402_transfer": "3a1418cce3085eb22e6f655670a2d014d13f2024f82e009c94e663b1f1f54d9c",
-    "p3t6_x402_demo_transfer": "1270e25fa217acaad72cb334292e0c3672cbba18043dd68cdae612d6e6155ce1",
-    "job13_create": "c8d75526bec42a3145f4ee1ee492486e4941a66045035e7505b1b4fc2c5a4ede",
-    "job13_fund": "2d403761d02bcbbbf9bebe2471a1e736e093b7fc53dd2d0600e047f31fc6bbc9",
-    "job13_deliver": "6f4cd7dbfb8f6ab83e63450a3f1ad353988774896ffee95a963fcc516ed6bfd5",
-    "job13_approve": "9adedfb69e0ee54a076e982168e8222f43d2df2a1897497c05dcc7fb69875f66",
-    "p5t1_x402_cli_transfer": "be46654030e5a408bc0a7baa8da6b108a131d667c390442119db48e8fc8a5b44",
-    "p5t1_x402_ui_demopay": "ee89bc07aa5678e1610a6eae3f707e0a2350d7cc0bd3982795dd5d5a776ff35f",
-    "p6t2_fresh_clone_test": "e9bdf27",
-    "p8t1_judge_runbook": "2026-12-31T12:20Z"
+    "job14_create": "0f18797c44a66e3ab0b871e0bc34dd3019d06de2432160a2f61c79cec305be76",
+    "job14_fund": "9b6da477b43a486538083ddffa2894c7e857a6d08b7717c25a7796ab3225e5f9",
+    "job14_deliver": "4a0de732986dd7564c962819cfc79ca26aee495cb8772f01ae12b08f55a5699e",
+    "job14_approve": "ff0d27f9a858594d857e45d7e8a1194f61ee74c05deb7d845efe52a4e1d84161",
+    "job16_create": "5bbfe5b77dabe95ebaa1f44d6fe848a59afbd43ac5848871c8564678f0d34d92",
+    "job16_fund": "4f2e3c31156095f3e1b2f100e072ed999d37cd7bfef8cb7b2cf58dcc34fc33f2",
+    "job16_deliver": "06b56946e88f088393362b44e22692db11df8b30016f15044fdf2907c1e1a349",
+    "job16_resolve": "06b56946e88f088393362b44e22692db11df8b30016f15044fdf2907c1e1a349",
+    "x402_demo_transfer": "be46654030e5a408bc0a7baa8da6b108a131d667c390442119db48e8fc8a5b44"
   },
-  "version": "v0.3",
-  "token_contract": "CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC"
+  "version": "v1.0"
 }

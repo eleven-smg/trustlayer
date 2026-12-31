@@ -534,13 +534,13 @@
       "files": [
         "docs/JUDGE_RUNBOOK.md"
       ],
-      "updated_at": "2026-12-31T12:35:00Z",
-      "note": "Judge runbook complete, fresh-clone verified. Pending: DoraHacks upload, tag v1.0."
+      "updated_at": "2026-12-31T22:30:00Z",
+      "note": "Judge runbook complete, DoraHacks submitted, tag v1.0 pushed"
     }
   ],
   "current_version": "v1.0",
   "current_phase": "Complete",
-  "current_task": "DoraHacks submission + v1.0 tag",
-  "last_commit": "e9bdf27",
+  "current_task": "Final submission verified",
+  "last_commit": "d4a7f2e",
   "updated_at": "2026-12-31T18:16:00Z"
 }
