@@ -282,3 +282,9 @@
 - Docs synced: README, SUBMISSION, FEATURE-GUIDE, ARCHITECTURE, QA (stale judge/placeholder/video claims corrected; 115 test count; CI evidence). Tour `docs/tour/onboarding.html` static check: ~4.5 MB, 9 embedded PNGs, 0 external URLs/fetch/XHR, arrow-key handlers present; browser click-through not re-run.
 - Commit `9efb1c3` on `main` (matches local `origin/main` ref); state docs updated in a follow-up commit.
 - Truthful queue: 22/24 done, P6-T2 partial (docs done, fresh-clone verification pending), P8-T1 todo. Next: P6-T2 fresh-clone check + P8-T1 judge runbook/tag, optional hosted deploy, external video upload / DoraHacks submission (human).
+
+## 2026-12-31 — e9bdf27 follow-up fixes
+
+- Fixed Policies "How funding checks work" code legend/copy and App unknown-route/non-numeric-job empty states; FEATURE-GUIDE gaps marked Resolved 2026-12-31.
+- Verified after fixes: frontend typecheck exit 0; `npm run build:web` exit 0 (48.45s, 41 modules, JS 340.16 kB).
+- State docs updated to commit `e9bdf27`; queue remains 22/24 done, P6-T2 partial (fresh-clone verification pending), P8-T1 todo.

@@ -34,7 +34,7 @@ Useful environment variables read from source: `PORT` (8787), `HOST` (127.0.0.1)
 
 These elements appear on every page (`frontend/src/components/Layout.tsx`, `App.tsx`, `lib/toast.tsx`, `lib/useHashRoute.ts`).
 
-- **Hash routing** — the app is a single page using URL hashes; no server-side routes are needed. Use `#/` (Dashboard), `#/jobs`, `#/jobs/<id>`, `#/policies`, `#/receipts`, `#/verify`, `#/verify/job/<id>`. Invalid job ids and unknown paths show a placeholder (see caveats).
+- **Hash routing** — the app is a single page using URL hashes; no server-side routes are needed. Use `#/` (Dashboard), `#/jobs`, `#/jobs/<id>`, `#/policies`, `#/receipts`, `#/verify`, `#/verify/job/<id>`. Invalid job ids show an "Invalid job id" empty state and unknown paths show "Page not found" (corrected 2026-12-31; see caveats).
 - **Sidebar navigation (desktop, ≥1024 px)** — fixed left sidebar with the TrustLayer brand (click returns to `#/`) and five links: Dashboard, Jobs, Policies, Receipts, Verify. The active link is highlighted with a green dot. Use the sidebar links or enter the hash URL directly.
 - **Mobile top bar and nav (<1024 px)** — brand, network badge, and a horizontally scrollable row of the same five nav links. Swipe the nav row sideways if a link is clipped.
 - **Demo banner** — a yellow strip below the header shown whenever `assetMode === "demo"` or `hasLiveDeployment` is false. It reads "Demo mode · Testnet TUSD and demo keys only — not real money." and appends "Backend contracts are not configured." if no live deployment is configured. Informational only; it cannot be dismissed.
@@ -308,6 +308,7 @@ Honest list of everything found dead, disabled, inconsistent or unverified while
 | API authentication | **None** | Any client can mutate policies/allowlists, drive jobs and use the demo-pay helper. Policy mutations use the server-held testnet owner key. Do not expose publicly or use with real funds. |
 | Hosted deployment | **None** | Local-run only; the UI defaults to `/api` proxied to `127.0.0.1:8787`. |
 | `07-x402-playground.png` screenshot | **Capture artifact** | Shows a mid-scroll sidebar/overlay duplication and clipped x402 card from the capture process, not a UI feature. |
+| `04-policies.png` screenshot | **Pre-fix capture** | Captured 2026-12-29 before the 2026-12-31 Policies copy fix, so the static "How funding checks work" card in the screenshot still shows the old code legend; the current UI source shows the corrected codes. |
 | Live verification | **See `docs/QA.md`** | The feature inventory was verified from source and existing screenshots; a separate live testnet QA run (seed/smoke twice, x402, verifier, receipts/CSV, simulator, error surfaces, indexer lag) is recorded in `docs/QA.md` and `docs/EVIDENCE.md`. |
 
 ---

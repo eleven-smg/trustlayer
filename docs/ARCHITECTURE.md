@@ -571,7 +571,7 @@ dev server proxies `/api` to `http://127.0.0.1:8787` (override with `VITE_API_BA
 | `#/policies` | `pages/Policies.tsx` | Buyer policy card (on-chain via `GET /api/policies/:agent`), edit caps & pause (`PUT /api/policies/:agent`, `POST .../pause`), dry-run simulator (`POST /api/policies/simulate`) with seller/amount presets and projected daily usage bar, allowlist editor (`GET`/`POST .../allowlist`), demo accounts card, "How funding checks work" explanation. |
 | `#/receipts` | `pages/Receipts.tsx` | Receipts ledger table with kind filter tabs (all/escrow/x402), search box, summary cards (total, verified, escrow/x402 counts), row modal showing stored receipt JSON + Copy JSON, CSV download via `/api/receipts.csv`, links to jobs and verifier. |
 | `#/verify` and `#/verify/job/:id` | `pages/Verify.tsx` | Receipt verifier: load a delivered job by id (`/api/jobs/:id/deliverable`), or paste payload/deliveryHash/receipt JSON; calls `POST /api/verify` and renders `Valid receipt` / `Invalid receipt` with granular pass/fail checks, hashes, errors, canonical output, and links. Also hosts the **x402 playground**: Request 402 challenge, Pay with demo buyer (`/api/x402/demo-pay`), Replay payment, showing HTTP status, headers, data/receipt. Pre-fills job id from `/verify/job/:id`. |
-| unknown | placeholder | "Page not found" style placeholder. |
+| unknown | `App.tsx` `RoutePlaceholder` | Empty state "Page not found" with a hint to use the navigation. |
 
 Shared UI: `Layout.tsx` (sidebar/mobile nav with Dashboard, Jobs, Policies, Receipts, Verify;
 demo-mode banner from `/api/health`; health polling; toast provider), `components/ui.tsx`
@@ -691,7 +691,7 @@ Honest limitations of the shipped build:
   SDK; `deploy.ts` is CLI/manual oriented.
 
 Documentation drift status (reviewed 2026-12-31 after commits `c2a5a80`, `dbf5e5d`,
-`9efb1c3` and the P6/P7 doc sync):
+`9efb1c3`, `e9bdf27` and the P6/P7 doc sync):
 
 - Resolved: earlier README/ARCHITECTURE claims that the frontend pages were placeholders,
   that `ci.mjs`/`contracts.mjs`/`judge.mjs` were missing, that the new API routes were

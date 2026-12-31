@@ -13,7 +13,7 @@
 | Public repo + README | ✅ public repo | https://github.com/eleven-smg/trustlayer · `README.md` |
 | Testnet deployment (contract IDs) | ✅ real deploys (v0.1); v0.2 redeploy in P2-T4 | `deployments/testnet.json`, table below |
 | Deploy tx hashes | ✅ recorded | table below + `STATE.json` |
-| Run instructions / live link | ⚠ local quickstart only; no hosted link yet (P6-T2) | `README.md` quickstart (`npm run dev:api`, `npm run dev:web`); `npm run judge` readiness check + walkthrough (`-- --live` runs seed + smoke); guided tour `docs/tour/onboarding.html` |
+| Run instructions / live link | ⚠ local runbook verified from a fresh clone; no hosted link | [judge runbook](docs/JUDGE_RUNBOOK.md) (`npm install`, `npm run judge`, `npm run ci`, `npm run dev:api`, `npm run dev:web`, `npm run seed`, `npm run smoke`); feature guide `docs/FEATURE-GUIDE.md`; guided tour `docs/tour/onboarding.html` |
 | Demo video | ✅ recorded (local file; not uploaded) | `docs/assets/trustlayer-demo.mp4` (1:57 narrated, 1920×1080) + script `docs/DEMO_SCRIPT.md` + title card `docs/assets/title-card.png` |
 | Work done Dec 14–29 | ✅ | git history from 2026-12-20 |
 
@@ -68,8 +68,9 @@ is deployed and used by the smoke above.
 ## Human follow-ups (cannot be done in this environment)
 
 1. ~~Create + push public GitHub repo~~ — done: https://github.com/eleven-smg/trustlayer.
-2. Optional: host API + web hosting (no credentials here). Local run instructions are in `README.md`; `npm run judge` is implemented (read-only readiness/walkthrough by default; `-- --live` runs seed + smoke).
+2. Optional: host API + web hosting (no credentials here). Local run instructions are in the [judge runbook](docs/JUDGE_RUNBOOK.md) and `README.md`; `npm run judge` is implemented (read-only readiness/walkthrough by default; `-- --live` runs seed + smoke).
 3. Demo video recorded: `docs/assets/trustlayer-demo.mp4` (1:57) with script `docs/DEMO_SCRIPT.md`.
+4. Optional: upload the demo video to an external host and push the local `v1.0` tag/commits to GitHub (remote Actions run not independently verified here).
 
 ## Contract source code verification
 

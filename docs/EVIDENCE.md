@@ -389,3 +389,9 @@ Date: 2026-12-31 (local `C:\Users\Devine\full-orbit\trustlayer`, commit `9efb1c3
 - No hosted deployment / live public URL; no external upload of the demo video.
 - Policy enforcement remains a backend `check_spend` preflight; on-chain `set_policy_contract` link and `record_spend` are not wired (documented in `README.md` / `docs/ARCHITECTURE.md`).
 - Remote GitHub Actions run and browser click-through of the offline tour were not independently verified here.
+
+### Addendum — commit `e9bdf27` follow-up fixes (2026-12-31)
+
+- Commit `e9bdf27` synced this state/doc pass and fixed two known gaps listed in `docs/FEATURE-GUIDE.md`: the Policies "How funding checks work" copy now lists the correct reason codes (2 paused, 3 invalid amount, 4 per-tx cap, 5 seller not allowlisted, 6 daily cap) and no longer claims contract-side enforcement; unknown routes and non-numeric job ids in `frontend/src/App.tsx` now show accurate "Page not found" / "Invalid job id" empty states instead of the stale "next in the build queue" copy.
+- Post-fix verification (2026-12-31): `npm run typecheck --workspace frontend` exit 0; `npm run build:web` (tsc + vite build) exit 0 in 48.45s, 41 modules, `dist/index.html` 1.42 kB, CSS 45.93 kB, JS 340.16 kB.
+- Local `main` was at `e9bdf27`; local state docs in this repository were updated to reference that commit. Remote push/CI run status is reported in the handoff, not assumed here.

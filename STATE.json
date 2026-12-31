@@ -2,9 +2,9 @@
   "current_version": "v0.8",
   "current_phase": "P5-P7",
   "current_task": "P6-T2 docs (partial; fresh-clone verification pending in P8-T1)",
-  "last_commit": "9efb1c3 (P5-T1/P6-T1/P7-T1)",
-  "updated_at": "2026-12-31T11:05:00Z",
-  "test_status": "2026-12-31: npm run ci 7/7 PASS (12m32.3s): backend typecheck exit 0; backend tests 115/115 pass (21 suites); agents typecheck exit 0; agents tests 4/4 pass; frontend typecheck exit 0; frontend build exit 0 (41 modules); contracts 46/46 pass (29 escrow + 17 policy). npm run judge read-only exit 0; --help exit 0; --live not re-run. Live QA (2026-12-29, re-checked 2026-12-31) in docs/QA.md: fresh DB seed/smoke twice -> jobs #17 Released, #18 Refunded, smoke 44/44 twice; x402 CLI + UI demo-pay; receipts/CSV, verifier, error surfaces. Demo video verified 117.18s 1920x1080 H.264+AAC. 22/24 tasks done, P6-T2 partial, P8-T1 todo.",
+  "last_commit": "e9bdf27 (P6-T2 docs sync + Policies copy/route placeholder fixes)",
+  "updated_at": "2026-12-31T11:30:00Z",
+  "test_status": "2026-12-31: npm run ci 7/7 PASS (12m32.3s): backend typecheck exit 0; backend tests 115/115 pass (21 suites); agents typecheck exit 0; agents tests 4/4 pass; frontend typecheck exit 0; frontend build exit 0 (41 modules); post-e9bdf27 frontend typecheck exit 0 and build:web exit 0 (48.45s, JS 340.16 kB); contracts 46/46 pass (29 escrow + 17 policy). npm run judge read-only exit 0; --help exit 0; --live not re-run. Live QA (2026-12-29, re-checked 2026-12-31) in docs/QA.md: fresh DB seed/smoke twice -> jobs #17 Released, #18 Refunded, smoke 44/44 twice; x402 CLI + UI demo-pay; receipts/CSV, verifier, error surfaces. Demo video verified 117.18s 1920x1080 H.264+AAC. 22/24 tasks done, P6-T2 partial, P8-T1 todo.",
   "next_up": "P8-T1 judge verification pass: fresh clone + install/test/seed/walkthrough runbook, tag v1.0; finish P6-T2 fresh-clone acceptance; optional hosted deployment; external demo video upload / DoraHacks submission (human follow-up).",
   "blockers": [
     "No hosted deployment credentials/URL; local-run only",

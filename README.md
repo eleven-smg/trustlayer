@@ -4,7 +4,7 @@
 
 TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): a trustless escrow that pays a seller only when the buyer approves (or a challenge window elapses), an on-chain spend policy contract for per-transaction and daily budgets plus seller allowlists and a pause switch, and a backend receipts ledger that records every lifecycle step with its transaction hash, hashes the canonical delivery receipt, verifies the seller's ed25519 signature, indexes on-chain events, and exports RFC 4180 CSV. This repository contains a working smart-contract prototype, backend, agent CLIs and web console: the contracts are deployed and exercised on Stellar testnet, the TypeScript API drives real testnet transactions and serves receipts/CSV, and the Vite/React UI exposes Dashboard, Jobs, Job detail, Policies, Receipts and Verify. It is a testnet demo, not a finished production product — see [What is real vs roadmap](#what-is-real-vs-roadmap) and [Honest limitations](#honest-limitations).
 
-**Docs:** [Feature guide](docs/FEATURE-GUIDE.md) &middot; [offline guided tour](docs/tour/onboarding.html) (double-click) &middot; [demo video](docs/assets/trustlayer-demo.mp4) ([script](docs/DEMO_SCRIPT.md), 1:57) &middot; [architecture](docs/ARCHITECTURE.md) &middot; [QA report](docs/QA.md) &middot; [evidence](docs/EVIDENCE.md).
+**Docs:** [Feature guide](docs/FEATURE-GUIDE.md) &middot; [offline guided tour](docs/tour/onboarding.html) (double-click) &middot; [judge runbook](docs/JUDGE_RUNBOOK.md) &middot; [demo video](docs/assets/trustlayer-demo.mp4) ([script](docs/DEMO_SCRIPT.md), 1:57) &middot; [architecture](docs/ARCHITECTURE.md) &middot; [QA report](docs/QA.md) &middot; [evidence](docs/EVIDENCE.md).
 
 ## Architecture
 
@@ -69,7 +69,7 @@ TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): 
 
 - No hosted deployment; run locally per [How to run](#how-to-run).
 - Escrow v0.2 `fund()` on-chain policy hook is not wired (`set_policy_contract` stored `None`); policy enforcement is a backend preflight (see limitations).
-- Final judge runbook/tag (P8-T1) is tracked in `QUEUE.json`; the demo video and script (P7-T1) are in `docs/assets/trustlayer-demo.mp4` and `docs/DEMO_SCRIPT.md`.
+- Final judge runbook/tag (P8-T1) and fresh-clone acceptance (P6-T2) are tracked in `QUEUE.json`; the demo video and script (P7-T1) are committed at `docs/assets/trustlayer-demo.mp4` and `docs/DEMO_SCRIPT.md` (not uploaded to an external host).
 
 ## Testnet deployments (real)
 

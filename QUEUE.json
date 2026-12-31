@@ -491,7 +491,7 @@
         "docs/ARCHITECTURE.md"
       ],
       "updated_at": "2026-12-31",
-      "note": "README/SUBMISSION/ARCHITECTURE/FEATURE-GUIDE/QA/DEMO docs synced; fresh-clone acceptance left for P8-T1."
+      "note": "Docs synced (README/SUBMISSION/ARCHITECTURE/FEATURE-GUIDE/QA/DEMO_SCRIPT, commit e9bdf27); fresh-clone acceptance left for P8-T1."
     },
     {
       "id": "P7-T1",
@@ -539,6 +539,6 @@
   "current_version": "v0.8",
   "current_phase": "P5-P7",
   "current_task": "P6-T2 docs (partial; fresh-clone verification pending in P8-T1)",
-  "last_commit": "9efb1c3",
-  "updated_at": "2026-12-31T11:05:00Z"
+  "last_commit": "e9bdf27",
+  "updated_at": "2026-12-31T11:30:00Z"
 }
