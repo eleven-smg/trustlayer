@@ -1,0 +1,87 @@
+{
+  "url": "http://127.0.0.1:5181/",
+  "viewport": { "width": 1440, "height": 810 },
+  "video": { "width": 1920, "height": 1080 },
+  "voice": "Zira",
+  "rate": -1,
+  "tts": "sapi",
+  "intro": {
+    "kicker": "STELLAR TESTNET DEMO",
+    "title": "TrustLayer",
+    "subtitle": "Policy-gated escrow, verifiable delivery receipts and an x402 paywall for AI agents"
+  },
+  "outro": {
+    "kicker": "TRY IT",
+    "title": "TrustLayer",
+    "subtitle": "github.com/eleven-smg/trustlayer"
+  },
+  "steps": [
+    {
+      "action": "screenshot",
+      "caption": "TrustLayer opens with a guided judge checklist for escrow jobs, spend guardrails, receipts and x402 payments.",
+      "wait": 1200
+    },
+    {
+      "action": "click",
+      "selector": "aside a[href=\"#/jobs\"]",
+      "wait_for": "text=Total jobs",
+      "wait": 1200,
+      "caption": "Open Jobs to see escrowed work with live on-chain transaction links and settlement states."
+    },
+    {
+      "action": "click",
+      "selector": "a[href=\"#/jobs/16\"]",
+      "wait_for": "text=Job #16",
+      "wait": 1500,
+      "caption": "Job 16 was disputed by the buyer and resolved by the arbiter with a 25 percent refund and 75 percent payout."
+    },
+    {
+      "action": "goto",
+      "url": "http://127.0.0.1:5181/#/policies",
+      "wait_for": "text=Dry-run simulator",
+      "wait": 1500,
+      "caption": "The Policies page shows the buyer spend cap, seller allowlist, pause switch and an on-chain dry-run simulator."
+    },
+    {
+      "action": "click",
+      "selector": "button:has-text(\"Run dry-run simulation\")",
+      "wait": 4500,
+      "caption": "Run the simulator to test a spend against the buyer policy on the Soroban contract before any funds move."
+    },
+    {
+      "action": "goto",
+      "url": "http://127.0.0.1:5181/#/verify/job/14",
+      "wait_for": "text=Valid receipt",
+      "wait": 1500,
+      "caption": "Verify auto-loads job 14 and checks the seller signature, payload hash and on-chain delivery record, all passing."
+    },
+    {
+      "action": "click",
+      "selector": "button:has-text(\"Request 402 challenge\")",
+      "wait_for": "text=HTTP 402",
+      "wait": 1000,
+      "caption": "Request a 402 payment challenge from the premium data endpoint."
+    },
+    {
+      "action": "click",
+      "selector": "button:has-text(\"Pay with demo buyer\")",
+      "wait_for": "text=Data unlocked",
+      "wait": 1200,
+      "caption": "The demo buyer pays testnet TUSD on-chain and unlocks the data with a seller-signed receipt."
+    },
+    {
+      "action": "click",
+      "selector": "button:has-text(\"Replay payment\")",
+      "wait_for": "text=409 replay blocked",
+      "wait": 1200,
+      "caption": "Replaying the exact same payment is rejected with HTTP 409 by the x402 replay guard."
+    },
+    {
+      "action": "click",
+      "selector": "aside a[href=\"#/receipts\"]",
+      "wait_for": "text=Receipts ledger",
+      "wait": 1500,
+      "caption": "The Receipts ledger lists every escrow and x402 proof with hashes, transaction links and one-click CSV export."
+    }
+  ]
+}

@@ -2,9 +2,9 @@
 
 This guide inventories every user-facing surface in the shipped TrustLayer repository (frontend under `frontend/src/`, backend under `backend/src/`, CLIs under `agents/src/` and `scripts/`). It is written for a judge or new user opening the app for the first time.
 
-**How this guide was verified:** every item below was checked against the actual source files (`frontend/src/pages/*.tsx`, `frontend/src/components/Layout.tsx`, `frontend/src/components/ui.tsx`, `frontend/src/lib/api.ts`, `backend/src/server.ts`, `backend/src/routes/*.ts`, `agents/src/*.ts`, root `package.json`) and against the existing screenshots in `docs/screenshots/`. It was **not** re-run live against the backend during this documentation pass, so runtime behaviour that depends on a live Stellar testnet RPC is marked as such. Anything dead, disabled, stale or unverified is listed in [Known gaps, dead controls and caveats](#known-gaps-dead-controls-and-caveats).
+**How this guide was verified:** every item below was checked against the actual source files (`frontend/src/pages/*.tsx`, `frontend/src/components/Layout.tsx`, `frontend/src/components/ui.tsx`, `frontend/src/lib/api.ts`, `backend/src/server.ts`, `backend/src/routes/*.ts`, `agents/src/*.ts`, root `package.json`) and against the existing screenshots in `docs/screenshots/`. It was **not** re-run live against the backend during this documentation pass; a full live testnet walkthrough (two seed/smoke runs, x402, verifier, receipts/CSV, error surfaces) was separately executed in `docs/QA.md` (P5-T1), and runtime behaviour that depends on a live Stellar testnet RPC is marked as such. Anything dead, disabled, stale or unverified is listed in [Known gaps, dead controls and caveats](#known-gaps-dead-controls-and-caveats).
 
-**Guided tour:** open `docs/tour/onboarding.html` by double-clicking it (single self-contained file, screenshots embedded, no network required).
+**Guided tour:** open `docs/tour/onboarding.html` by double-clicking it (single self-contained file, screenshots embedded, no network required). **Demo video:** `docs/assets/trustlayer-demo.mp4` (1:57 narrated walkthrough; script in `docs/DEMO_SCRIPT.md`).
 
 ---
 
@@ -19,12 +19,12 @@ Requirements: Node.js >= 24 (the backend uses built-in `node:sqlite`). Testnet o
 | Start the web UI | `npm run dev:web` | Vite dev server; `/api` is proxied to `http://127.0.0.1:8787` unless `VITE_API_BASE` is set. |
 | Seed the demo story | `npm run seed` | Idempotent. Sets the buyer policy (`perTxCap` = 0.01 TUSD, `dailyCap` = 0.05 TUSD, allowlist-only), allowlists the demo seller, and creates/advances `[seed:good]` (Released) and `[seed:bad]` (Refunded) jobs. Challenge window defaults to 60 s (`SEED_CHALLENGE_WINDOW`, minimum 60). Needs `API_BASE` if the API is not on port 8787. |
 | Smoke test the seeded story | `npm run smoke` | Checks API projection and on-chain state for the marker jobs. |
-| Backend tests | `npm run test:api` | 113 backend tests per README. |
+| Backend tests | `npm run test:api` | 115 backend tests (verified 2026-12-31). |
 | Agents tests | `npm run test:agents` | 4 helper tests per README. |
 | Contract tests / build | `npm run test:contracts`, `npm run build:contracts` | Via `scripts/contracts.mjs` (skips only when no Rust/cargo toolchain exists). |
 | Production builds | `npm run build:api`, `npm run build:web` | Frontend build runs `tsc --noEmit && vite build`. |
 | Local CI | `npm run ci` | Runs backend, agents, frontend and contract checks (`.github/workflows/ci.yml` equivalent). |
-| **Judge convenience script** | `npm run judge` | **BROKEN:** `package.json` points at `scripts/judge.mjs`, which does not exist in the repository. Use `npm run seed && npm run smoke` or the web UI instead. |
+| **Judge convenience script** | `npm run judge` | Read-only readiness check + walkthrough (verified 2026-12-31, exit 0). Add `-- --live` (with the API running) to run `npm run seed` then `npm run smoke`. `--help` prints usage. |
 
 Useful environment variables read from source: `PORT` (8787), `HOST` (127.0.0.1), `TRUSTLAYER_DB` (`backend/data/trustlayer.db`), `API_BASE` (CLIs, default `http://127.0.0.1:8787`), `VITE_API_BASE` (frontend, default `/api`), `DEFAULT_CHALLENGE_WINDOW` (300 s), `DEFAULT_DEADLINE` (3600 s), `X402_PRICE` (500000 base units = 0.05 TUSD), `X402_RESOURCE` (`/api/x402/data`), `X402_CHALLENGE_TTL` (600 s), `SEED_CHALLENGE_WINDOW` (60 s).
 
@@ -209,13 +209,13 @@ A real paid-API flow on Stellar testnet inside the Verify page: request a 402 ch
 
 - **Buyer agent CLI** — `npm run agent:buyer` (`agents/src/buyer.ts`). Requires a live deployment (`GET /api/health` → `hasLiveDeployment: true`). Creates a job (amount `10000` base units = 0.001 TUSD, challenge window 300 s, deadline +1 h, spec `TrustLayer buyer agent demo`), funds it (policy preflight enforced server-side), polls for `Delivered` up to 60 s (12 attempts × 5 s), fetches the signed deliver receipt, verifies it locally (signature + on-chain binding), approves it to `Released`, and prints a JSON summary. Exits 0 on success, 1 on failure. Override the API with `API_BASE`.
 - **Seller agent CLI** — `npm run agent:seller` (`agents/src/seller.ts`). Polls `GET /api/jobs` up to 60 s for a `Funded` job whose seller is the configured seller key; if none appears it exits 0 with a message. Otherwise delivers the deterministic payload `deliveryPayloadFor(job.id)`, verifies the returned receipt locally, and prints a JSON summary.
-- **x402 demo CLI** — `npm run demo:x402` (`agents/src/x402-demo.ts`). Runs the full real testnet x402 flow with local assertions: 402 + `PAYMENT-REQUIRED` header, real SEP-41 transfer from the buyer, poll `getTransaction` up to 15 s for confirmation, paid retry with `X-PAYMENT`, receipt signature/payload/receipt-hash/header verification, then replay expecting HTTP 409 `X402_REPLAY`. Exits 0 on success, 1 on failure. (The file header comment says `npm run agent:x402`, but the actual `package.json` script is `demo:x402`.)
+- **x402 demo CLI** — `npm run demo:x402` (`agents/src/x402-demo.ts`). Runs the full real testnet x402 flow with local assertions: 402 + `PAYMENT-REQUIRED` header, real SEP-41 transfer from the buyer, poll `getTransaction` up to 15 s for confirmation, paid retry with `X-PAYMENT`, receipt signature/payload/receipt-hash/header verification, then replay expecting HTTP 409 `X402_REPLAY`. Exits 0 on success, 1 on failure.
 - **Seed script** — `npm run seed` (`scripts/seed.ts`). Idempotent demo seeder driving the real HTTP API: waits for `/api/health`, sets the buyer policy and allowlists the seller, creates/advances `[seed:good]` (auto-release → Released) and `[seed:bad]` (deliver mismatch → dispute → resolve 10000 bps → Refunded) marker jobs, and prints a JSON summary. Uses `API_BASE` (default `http://127.0.0.1:8787`) and `SEED_CHALLENGE_WINDOW` (default 60 s, integer ≥ 60).
 - **Smoke script** — `npm run smoke` (`scripts/smoke-e2e.ts`). Verifies the seeded demo story from both the API projection and on-chain Soroban state (job states, tx hashes, receipts/timeline, policy, allowlist). Prints PASS/FAIL lines and a JSON summary; exits 1 on failure.
 - **Deploy script** — `npm run deploy` (`scripts/deploy.ts`). Deploys/initialises contracts per the deploy script; not needed for UI judging.
 - **Local CI** — `npm run ci` (`scripts/ci.mjs`). Runs backend typecheck + tests, agents typecheck + tests, frontend typecheck + build, and contract tests (contract tests are skipped with a notice only when no cargo toolchain exists). Prints a summary table and exits non-zero on failure.
 - **Contract helper** — `scripts/contracts.mjs` (`npm run build:contracts`, `npm run test:contracts`).
-- **Broken script** — `npm run judge` references `scripts/judge.mjs`, which is absent. Do not rely on it.
+- **Judge convenience script** — `npm run judge` (`scripts/judge.mjs`). Default mode is read-only: checks Node >= 24, required files, testnet contract IDs and installed dependencies, probes `GET /api/health`, then prints the walkthrough and docs paths. `npm run judge -- --live` requires a reachable API and runs `npm run seed` then `npm run smoke`. `npm run judge -- --help` prints usage.
 
 ---
 
@@ -230,7 +230,7 @@ Base URL default `http://127.0.0.1:8787`. All routes are CORS-enabled. Errors re
 
 ### Jobs (`/api/jobs`)
 
-- `POST /api/jobs` — create a job on-chain and in SQLite. Body: `amount` (required, integer base units > 0), optional `spec` or `specHash` (64 hex), `buyer`, `seller`, `arbiter`, `token`, `deadline` (unix seconds in the future; default now + 3600), `challengeWindow` (integer 60–2,592,000 s; default 300). Missing buyer/seller/arbiter default to the server-held demo keys. Returns `jobId`, `hash`, `txHash`, `ledger`, `job`, and records a `create` receipt row.
+- `POST /api/jobs` — create a job on-chain and in SQLite. Body: `amount` (required, safe integer base units > 0 and ≤ i128 max; strings/numbers accepted), optional `spec` or `specHash` (64 hex), `buyer`, `seller`, `arbiter` (valid `G…` Ed25519 public keys), `token` (valid `C…` contract id or `G…` address), `deadline` (safe-integer unix seconds in the future; default now + 3600), `challengeWindow` (integer 60–2,592,000 s; default 300). Missing buyer/seller/arbiter default to the server-held demo keys. Invalid input returns 400 (`INVALID_ADDRESS`, `INVALID_AMOUNT`, or a plain validation error) before any chain call. Returns `jobId`, `hash`, `txHash`, `ledger`, `job`, and records a `create` receipt row.
 - `GET /api/jobs` — list stored jobs.
 - `GET /api/jobs/:id` — one job (404 if missing).
 - `POST /api/jobs/:id/fund` — validates local state (`Created`, else 409 `INVALID_STATE`) and deadline (422 `DEADLINE_PASSED`), then runs the on-chain policy preflight if `policyId` and a chain `checkSpend` exist. Preflight codes other than 0 and 1 return HTTP 422 `POLICY_REJECTED` with `details.policyCode`, `policyError`, `reason` and no transaction; code 1 (NoPolicy) is deliberately allowed for legacy agents without a policy. On success submits `fund`, sets `Funded`, records a `fund` receipt.
@@ -238,7 +238,7 @@ Base URL default `http://127.0.0.1:8787`. All routes are CORS-enabled. Errors re
 - `POST /api/jobs/:id/approve` — releases escrow to the seller → `Released`; records an `approve` receipt; sets `sellerPayout = amount`, `buyerRefund = "0"`.
 - `POST /api/jobs/:id/auto-release` — releases after the challenge window (contract enforces the window) → `Released`; records an `autoRelease` receipt.
 - `POST /api/jobs/:id/dispute` — body `reason` (string, hashed) or `reasonHash` (64 hex) → `Disputed`; records a `dispute` receipt.
-- `POST /api/jobs/:id/resolve` — body `buyerRefundBps` required integer 0–10000; arbiter split. State becomes `Refunded` at 10000, `Released` at 0, otherwise `Resolved`; returns `buyerRefund`, `sellerPayout`; records a `resolve` receipt.
+- `POST /api/jobs/:id/resolve` — body `buyerRefundBps` required number/string integer 0–10000 (booleans/objects/arrays rejected with 400 before the chain call); arbiter split. State becomes `Refunded` at 10000, `Released` at 0, otherwise `Resolved`; returns `buyerRefund`, `sellerPayout`; records a `resolve` receipt.
 - `POST /api/jobs/:id/cancel` — cancels the job → `Cancelled`; records a `cancel` receipt.
 - `POST /api/jobs/:id/expire` — expires an unfunded job after its deadline → `Refunded` (full buyer refund); records an `expire` receipt.
 - `GET /api/jobs/:id/timeline` — returns `events` (raw) and `timeline` (indexed on-chain events for the job).
@@ -293,7 +293,6 @@ Honest list of everything found dead, disabled, inconsistent or unverified while
 
 | Item | Status | Detail |
 | --- | --- | --- |
-| `npm run judge` | **Dead** | `package.json` points to `scripts/judge.mjs`, which is not present in `scripts/`. |
 | `#/jobs/<non-numeric>` and unknown routes | **Placeholder** | `App.tsx` still renders the old `RoutePlaceholder` with "This surface is next in the build queue", which is misleading now that the real pages exist. |
 | Policies "How funding checks work" code legend | **Inaccurate copy** | Says "code 2 paused, 3 seller not allowlisted, 4 per-tx cap, 5 daily cap"; actual codes are 3 = InvalidAmount, 4 = PerTxCapExceeded, 5 = SellerNotAllowed, 6 = DailyCapExceeded (decoded simulator output is correct). |
 | Allowlist editor | **Partial** | Lists only local projection entries written through this backend DB; pre-existing on-chain allowlist entries are invisible and cannot be revoked from this UI. The simulator checks the live contract. |
@@ -308,9 +307,8 @@ Honest list of everything found dead, disabled, inconsistent or unverified while
 | Escrow on-chain policy hook | **Backend-only enforcement** | Per README/source comments, escrow `fund()` does not call the policy contract yet; policy enforcement is a backend preflight before submitting `fund` (fail-closed at the API boundary with a TOCTOU window between preflight and `fund`). |
 | API authentication | **None** | Any client can mutate policies/allowlists, drive jobs and use the demo-pay helper. Policy mutations use the server-held testnet owner key. Do not expose publicly or use with real funds. |
 | Hosted deployment | **None** | Local-run only; the UI defaults to `/api` proxied to `127.0.0.1:8787`. |
-| README / `x402-demo.ts` comments | **Stale** | README still says frontend pages are placeholders and `judge` is not implemented (the pages are implemented, `judge` is genuinely missing). `agents/src/x402-demo.ts` header says `npm run agent:x402`, but the script is `npm run demo:x402`. |
 | `07-x402-playground.png` screenshot | **Capture artifact** | Shows a mid-scroll sidebar/overlay duplication and clipped x402 card from the capture process, not a UI feature. |
-| Live verification during this pass | **Not performed** | The inventory was verified from source and existing screenshots; behaviour requiring a live testnet RPC was not re-executed here. |
+| Live verification | **See `docs/QA.md`** | The feature inventory was verified from source and existing screenshots; a separate live testnet QA run (seed/smoke twice, x402, verifier, receipts/CSV, simulator, error surfaces, indexer lag) is recorded in `docs/QA.md` and `docs/EVIDENCE.md`. |
 
 ---
 

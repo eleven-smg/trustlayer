@@ -2,16 +2,19 @@
 
 **Verified delivery. Escrowed USDC. Spend guardrails. Receipts.**
 
-TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): a trustless escrow that pays a seller only when the buyer approves (or a challenge window elapses), an on-chain spend policy contract for per-transaction and daily budgets plus seller allowlists and a pause switch, and a backend receipts ledger that records every lifecycle step with its transaction hash, hashes the canonical delivery receipt, verifies the seller's ed25519 signature, indexes on-chain events, and exports RFC 4180 CSV. This repository is a working backend + smart-contract prototype: the contracts are deployed and exercised on Stellar testnet, the TypeScript API drives real testnet transactions and serves receipts/CSV, and the test suite covers the backend logic. It is not a finished product yet — see [What is real vs roadmap](#what-is-real-vs-roadmap) and [Honest limitations](#honest-limitations).
+TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): a trustless escrow that pays a seller only when the buyer approves (or a challenge window elapses), an on-chain spend policy contract for per-transaction and daily budgets plus seller allowlists and a pause switch, and a backend receipts ledger that records every lifecycle step with its transaction hash, hashes the canonical delivery receipt, verifies the seller's ed25519 signature, indexes on-chain events, and exports RFC 4180 CSV. This repository contains a working smart-contract prototype, backend, agent CLIs and web console: the contracts are deployed and exercised on Stellar testnet, the TypeScript API drives real testnet transactions and serves receipts/CSV, and the Vite/React UI exposes Dashboard, Jobs, Job detail, Policies, Receipts and Verify. It is a testnet demo, not a finished production product — see [What is real vs roadmap](#what-is-real-vs-roadmap) and [Honest limitations](#honest-limitations).
+
+**Docs:** [Feature guide](docs/FEATURE-GUIDE.md) &middot; [offline guided tour](docs/tour/onboarding.html) (double-click) &middot; [demo video](docs/assets/trustlayer-demo.mp4) ([script](docs/DEMO_SCRIPT.md), 1:57) &middot; [architecture](docs/ARCHITECTURE.md) &middot; [QA report](docs/QA.md) &middot; [evidence](docs/EVIDENCE.md).
 
 ## Architecture
 
 ```
                       +------------------------------------------+
-                      |  Frontend (Vite + React + TS)            |
-                      |  SCAFFOLD ONLY - no working UI pages yet |
+                      |  Frontend (Vite + React 19 + TS)         |
+                      |  Dashboard, Jobs, Policies, Receipts,   |
+                      |  Verify (hash-routed SPA)               |
                       +-------------------+----------------------+
-                                          | REST /api (planned)
+                                          | REST /api (JSON, CSV)
                       +-------------------v----------------------+
                       |  Backend (Node >= 24, TypeScript)        |
                       |  backend/src:                            |
@@ -54,7 +57,8 @@ TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): 
   - `db.ts` — SQLite schema and store (jobs, receipts, job events, meta/cursor, deliverables).
   - `domain.ts`, `errors.ts`, `server.ts` — shared helpers/errors and Hono server wiring.
 - `backend/config/demo-keys.testnet.json` — committed testnet-only throwaway keypairs matching the accounts in `deployments/testnet.json`. Never use these for real funds.
-- `backend/test/` — 113 backend tests (`config.test.ts`, `receipts.test.ts`, `p3t3.test.ts`, `p3t4.test.ts`, `x402.test.ts`).
+- `frontend/` — Vite 7 + React 19 + TypeScript + Tailwind v4 SPA: Overview (guided judge checklist), Jobs list + create modal, Job detail with lifecycle actions, Policies + dry-run simulator, Receipts ledger + CSV, Verify verifier + x402 playground. Screenshots in `docs/screenshots/`.
+- `backend/test/` — 115 backend tests (`config.test.ts`, `receipts.test.ts`, `p3t3.test.ts`, `p3t4.test.ts`, `x402.test.ts`).
 - `agents/` — buyer, seller and x402 demo CLIs (`agents/src/`), plus 4 helper tests.
 - `scripts/deploy.ts` — contract deploy script; `scripts/seed.ts` — idempotent demo seeder; `scripts/smoke-e2e.ts` — on-chain smoke assertions.
 - `deployments/testnet.json` — real testnet deployment manifest (contract IDs, deploy/init tx hashes, accounts, smoke tx hashes).
@@ -63,9 +67,9 @@ TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): 
 
 **Explicitly not built yet**
 
-- `frontend/` has the P4-T1 design system, layout/nav, typed API client, toast provider and Overview dashboard; Jobs, Policies, Receipts, Verify and Judge Mode pages are still placeholders until P4-T2..P4-T5.
-- `npm run judge`, `scripts/ci.mjs` and `scripts/contracts.mjs` (root `build:contracts`/`test:contracts`/`ci`/`judge` entries) are not implemented yet (P6/P8).
 - No hosted deployment; run locally per [How to run](#how-to-run).
+- Escrow v0.2 `fund()` on-chain policy hook is not wired (`set_policy_contract` stored `None`); policy enforcement is a backend preflight (see limitations).
+- Final judge runbook/tag (P8-T1) is tracked in `QUEUE.json`; the demo video and script (P7-T1) are in `docs/assets/trustlayer-demo.mp4` and `docs/DEMO_SCRIPT.md`.
 
 ## Testnet deployments (real)
 
@@ -158,6 +162,9 @@ Jobs (`/api/jobs`):
 - `GET /api/jobs/:id/timeline` — indexed on-chain events for the job.
 - `GET /api/jobs/:id/receipts` — receipt ledger rows for the job.
 - `GET /api/jobs/:id/receipts.csv` — RFC 4180 CSV export for the job (`text/csv; charset=utf-8`).
+- `GET /api/jobs/:id/deliverable` — stored payload + signed receipt (404 `NO_DELIVERABLE` when none stored).
+- `GET /api/jobs/:id/onchain` — live Soroban `get_job` snapshot.
+- `POST /api/verify` — verify a delivery receipt against payload/hashes and live on-chain job state (returns granular checks).
 
 Receipts ledger:
 
@@ -171,11 +178,13 @@ Policies (mounted at `/api/policies`):
 - `POST /api/policies/:agent/pause` — pause/unpause (`{ "paused": true|false }`, defaults to `true`); returns tx `hash` + `ledger`.
 - `POST /api/policies/:agent/allowlist` — allow/revoke a seller (`{ "seller": "G...", "allowed": true|false }`, defaults to `true`); returns tx `hash` + `ledger`.
 - `POST /api/policies/simulate` — dry-run `check_spend` on-chain via RPC with `{ "agent", "seller", "amount" }`; returns `allowed`, `code`, `name`, `reason`, projected daily spend/remaining cap, allowlist/pause flags and ledger context.
+- `GET /api/policies/:agent/allowlist` — local SQLite projection of allowlist changes recorded through this backend.
 - The jobs fund route runs the same on-chain `check_spend` preflight before submitting a fund tx; policy rejection returns HTTP 422 `POLICY_REJECTED` with decoded `policyCode`/`policyError` and never submits a fund tx.
 
 x402 paywall (mounted at `/api`):
 
 - `GET /api/x402/data?symbol=BTC` (alias `GET /api/x402/challenge`) — without payment returns HTTP 402 with `PAYMENT-REQUIRED` base64 JSON challenge and `code: PAYMENT_REQUIRED`. With `X-PAYMENT` (base64 JSON `{ scheme, network, txHash, from, nonce }`) it verifies the real SEP-41 transfer tx on-chain, records the payment + receipt (`x402:<txHash>`), and returns 200 with demo data and `X-PAYMENT-RESPONSE` header. Replaying a used challenge returns 409 `X402_REPLAY`; wrong amount/recipient/function or failed tx returns 402 with a specific code.
+- `POST /api/x402/demo-pay` — demo asset mode only: sends the configured buyer's real TUSD transfer for an existing unused challenge and returns the `X-PAYMENT` payment object (`403 DEMO_ONLY` in official mode).
 
 Unmatched routes return 404.
 
@@ -186,22 +195,20 @@ Real and verified now:
 - Rust/Soroban contracts (escrow, policy, TUSD demo token) with unit tests (29 escrow + 17 policy on the Rust side) and real testnet deployments (IDs and tx hashes above).
 - Testnet on-chain smoke of a full job lifecycle to `Released` (recorded in `deployments/testnet.json` and `SUBMISSION.md`).
 - TypeScript backend: config loading, Soroban RPC chain client, job lifecycle routes, receipts ledger, ed25519 seller-signed delivery receipts, CSV export, event indexer with dedupe and persisted cursor, SQLite store.
-- 113/113 backend tests passing and backend typecheck clean; 4/4 agents helper tests passing.
+- 115/115 backend tests passing and backend typecheck clean; 4/4 agents helper tests passing; frontend typecheck + production build pass; local `npm run ci` verified on 2026-12-29.
 - Real testnet HTTP API lifecycle proof for job 5 (4 SUCCESS txs, indexer picked up events in 0.51s, 4 receipts + CSV, cursor persisted across restart).
 - Real testnet policy proof (P3-T4): policy set/allowlist/pause/unpause txs confirmed SUCCESS, simulator returns decoded codes (0, 2, 4, 5), and a paused policy blocks `POST /api/jobs/6/fund` with 422 `POLICY_REJECTED` (no tx) until unpaused; see `docs/EVIDENCE.md`.
 - Real testnet x402 proof (P3-T5): 402 challenge -> real TUSD transfer -> 200 + signed receipt -> replay 409 (tx `3a1418cc...`); see `docs/EVIDENCE.md` section 9.
 - Real testnet agent proof (P3-T6): `npm run agent:seller` + `npm run agent:buyer` drove job 13 to `Released` (4 SUCCESS txs), and `npm run demo:x402` performed a real transfer + 402->200->409 flow; see `docs/EVIDENCE.md` section 11.
 - Real testnet seed/smoke proof (P3-T7): good job 8 `Released`, bad job 10 `Refunded`, second seed run idempotent, smoke 44/44 passed including on-chain assertions; see `docs/EVIDENCE.md` section 10.
-- Frontend P4-T1: Vite + React + TypeScript + Tailwind v4 dark design system, sidebar/mobile nav, typed API client, toasts, demo-mode banner and live Overview dashboard (`npm run dev:web`, typecheck + build pass).
+- Frontend P4-T1..P4-T5: Vite + React + TypeScript + Tailwind v4 dark design system, sidebar/mobile nav, typed API client, toasts, demo-mode banner, Overview with guided judge checklist, Jobs list + create modal, Job detail with lifecycle actions and event log, Policies with cap edit/pause/allowlist + dry-run simulator, Receipts ledger + CSV, Verify delivery verifier + x402 playground, screenshots in `docs/screenshots/`; live testnet UI proofs in `docs/EVIDENCE.md` sections 13–16.
+- P5-T1 end-to-end QA on a fresh DB (two seed/smoke runs on testnet, indexer lag, x402, receipts/CSV, verifier, error surfaces) and four input-validation fixes in `backend/src/routes/jobs.ts` with regression tests; report in `docs/QA.md`.
+- P6-T1 hardening: GitHub Actions workflow, `npm run ci` local runner, `scripts/contracts.mjs`, architecture doc, and `npm run judge` readiness check (`scripts/judge.mjs`).
 
 Roadmap / not done:
 
-- P4-T2..P4-T5 — Jobs/Dashboard, Policies, Receipts/Verify, Judge Mode polish and screenshots.
-- P5 — end-to-end integration + bug bash.
-- P6 — CI and docs polish.
-- P7 — demo script/assets.
-- P8 — Judge runbook.
-- On-chain policy link (`set_policy_contract`) is not yet stored on the escrow contract; planned via the TS SDK in P3.
+- P7-T1 demo video script/assets and P8-T1 final judge verification pass / tag (see `QUEUE.json`).
+- On-chain policy link and `record_spend` are not wired; policy enforcement remains a backend `check_spend` preflight (see limitations).
 
 ## Honest limitations
 
@@ -209,9 +216,10 @@ Roadmap / not done:
 - Policy mutation endpoints (`PUT /api/policies/:agent`, pause, allowlist) sign with the server-held testnet owner key and are not authenticated/admin-gated; do not expose this demo API publicly.
 - Policy mutations and fund preflight rely on the server-held owner/buyer keys in the committed testnet-only demo key file.
 - No hosted deployment; the API runs locally only.
-- UI pages beyond the Overview dashboard are still placeholders (P4-T2..P4-T5 in progress).
-- No demo video yet.
+- UI pages call the backend with server-held demo keys; there is no wallet signing. Judge Mode is a checklist card on the Overview page (there is no separate Judge Mode route).
+- Policy mutations and the demo-pay helper are unauthenticated; do not expose the API publicly.
+- Input validation guards `POST /api/jobs` and `/resolve` error surfaces, but lifecycle routes other than `fund` rely on the contract to reject invalid state transitions (returned as `CONTRACT_REJECTED` 422).
 - x402 is a demo paywall on testnet TUSD (premium data is demo data; not a production payment gateway).
 - This is testnet only. The committed demo keys and TUSD token are throwaway and must never be used with real funds.
 
-See `docs/EVIDENCE.md` for the P3-T3 proof and `SUBMISSION.md` for the submission status and judging notes.
+See `docs/FEATURE-GUIDE.md` for the complete feature inventory and known gaps, `docs/QA.md` for the end-to-end QA run, `docs/EVIDENCE.md` for the testnet proofs and `SUBMISSION.md` for the submission status and judging notes.

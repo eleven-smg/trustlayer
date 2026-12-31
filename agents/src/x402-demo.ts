@@ -9,7 +9,7 @@
  *   5. Verify the seller-signed x402 receipt, payload hash and receipt hash
  *   6. Replay the same X-PAYMENT -> expect 409 X402_REPLAY
  *
- * Usage: npm run agent:x402  (from repo root or agents/; API_BASE overrides API host/port)
+ * Usage: npm run demo:x402  (from repo root; API_BASE overrides API host/port)
  * Exit 0 on success, exit 1 on any failure.
  */
 

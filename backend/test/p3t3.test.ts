@@ -445,6 +445,59 @@ describe('Jobs orchestration API (fake chain, in-memory store)', () => {
     assert.equal(createReceipt.payee, store.getJob(1)?.seller);
   });
 
+  it('rejects malformed create-job addresses, token, amount and deadline before calling the chain', async () => {
+    const { app, store, chain } = setup();
+    const before = chain.calls.length;
+
+    const badAddresses = [
+      { buyer: 'not-an-address' },
+      { seller: 'G' + 'A'.repeat(55) },
+      { arbiter: 123 },
+      { token: 'not-a-contract' },
+    ];
+    for (const patch of badAddresses) {
+      const res = await postJson(app, '/api/jobs', { amount: '10000', spec: 'x', ...patch });
+      assert.equal(res.status, 400, JSON.stringify(patch));
+      const body = (await res.json()) as { code?: string };
+      assert.equal(body.code, 'INVALID_ADDRESS', JSON.stringify(patch));
+    }
+
+    const badAmounts: unknown[] = ['1.5', 'abc', 1.5, Number.MAX_SAFE_INTEGER + 2, true, {}, [], (2n ** 127n).toString()];
+    for (const amount of badAmounts) {
+      const res = await postJson(app, '/api/jobs', { amount, spec: 'x' });
+      assert.equal(res.status, 400, `amount=${String(amount)}`);
+    }
+    const tooLarge = await postJson(app, '/api/jobs', { amount: (2n ** 127n).toString(), spec: 'x' });
+    assert.equal(tooLarge.status, 400);
+    assert.equal(((await tooLarge.json()) as { code?: string }).code, 'INVALID_AMOUNT');
+
+    const badDeadline = await postJson(app, '/api/jobs', {
+      amount: '10000',
+      spec: 'x',
+      deadline: Number.MAX_SAFE_INTEGER + 2,
+    });
+    assert.equal(badDeadline.status, 400);
+
+    assert.equal(chain.calls.length, before, 'no createJob call for rejected input');
+    assert.equal(store.listJobs().length, 0);
+  });
+
+  it('rejects non-scalar resolve bps values before calling the chain', async () => {
+    const { app, chain } = setup();
+    const created = await postJson(app, '/api/jobs', { amount: '10000', spec: 'resolve guard' });
+    const { jobId } = (await created.json()) as { jobId: number };
+    await postJson(app, `/api/jobs/${jobId}/fund`);
+    await postJson(app, `/api/jobs/${jobId}/deliver`, { payload: 'proof' });
+    await postJson(app, `/api/jobs/${jobId}/dispute`, { reason: 'bad' });
+    const before = chain.calls.length;
+
+    for (const bad of [true, {}, [], null, '']) {
+      const res = await postJson(app, `/api/jobs/${jobId}/resolve`, { buyerRefundBps: bad });
+      assert.equal(res.status, 400, JSON.stringify(bad));
+    }
+    assert.equal(chain.calls.length, before, 'no resolve call for rejected bps');
+  });
+
   it('runs the full happy path create -> fund -> deliver(payload) -> approve with receipts and CSV', async () => {
     const { app, store } = setup();
     const created = await postJson(app, '/api/jobs', {

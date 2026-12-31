@@ -26,6 +26,7 @@ import {
 } from '../receipts.js';
 import type { Config, SignerRole } from '../config.js';
 import { toCsv } from '../csv.js';
+import { I128_MAX, parseAddress, parseContractAddress } from '../policy.js';
 
 /** Minimal chain surface used by the job orchestration routes. */
 export interface JobsChain {
@@ -219,13 +220,23 @@ export function createJobsRouter(deps: JobsRouterDeps): Hono {
     try {
       const input = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
 
-      const buyer = typeof input.buyer === 'string' && input.buyer ? input.buyer : chain.publicKey('buyer');
-      const seller = typeof input.seller === 'string' && input.seller ? input.seller : chain.publicKey('seller');
-      const arbiter = typeof input.arbiter === 'string' && input.arbiter ? input.arbiter : chain.publicKey('arbiter');
-      const token = typeof input.token === 'string' && input.token ? input.token : config.token.contractId;
-      if (!token) {
+      const buyer = parseAddress(
+        input.buyer !== undefined && input.buyer !== null && input.buyer !== '' ? input.buyer : chain.publicKey('buyer'),
+        'buyer',
+      );
+      const seller = parseAddress(
+        input.seller !== undefined && input.seller !== null && input.seller !== '' ? input.seller : chain.publicKey('seller'),
+        'seller',
+      );
+      const arbiter = parseAddress(
+        input.arbiter !== undefined && input.arbiter !== null && input.arbiter !== '' ? input.arbiter : chain.publicKey('arbiter'),
+        'arbiter',
+      );
+      const rawToken = typeof input.token === 'string' && input.token ? input.token : config.token.contractId;
+      if (!rawToken) {
         return c.json({ success: false, error: 'token contract id is required.' }, 400);
       }
+      const token = parseContractAddress(rawToken, 'token');
 
       if (input.amount === undefined || input.amount === null || input.amount === '') {
         return c.json({ success: false, error: 'amount is required (integer base units).' }, 400);
@@ -236,6 +247,9 @@ export function createJobsRouter(deps: JobsRouterDeps): Hono {
         if (typeof rawAmount !== 'string' && typeof rawAmount !== 'number' && typeof rawAmount !== 'bigint') {
           throw new Error('bad type');
         }
+        if (typeof rawAmount === 'number' && !Number.isSafeInteger(rawAmount)) {
+          throw new Error('bad type');
+        }
         amount = BigInt(rawAmount);
       } catch {
         return c.json({ success: false, error: 'amount must be an integer in base units.' }, 400);
@@ -243,12 +257,21 @@ export function createJobsRouter(deps: JobsRouterDeps): Hono {
       if (amount <= 0n) {
         return c.json({ success: false, error: 'amount must be greater than zero.' }, 400);
       }
+      if (amount > I128_MAX) {
+        return c.json(
+          { success: false, code: 'INVALID_AMOUNT', error: 'amount is outside the signed 128-bit integer range.' },
+          400,
+        );
+      }
 
       const now = nowSec();
       const deadline =
         input.deadline === undefined ? now + config.defaults.deadlineSec : Math.floor(Number(input.deadline));
       if (!Number.isFinite(deadline) || deadline <= now) {
         return c.json({ success: false, error: 'deadline must be a unix timestamp in the future.' }, 400);
+      }
+      if (!Number.isSafeInteger(deadline)) {
+        return c.json({ success: false, error: 'deadline is too large (must fit a safe integer unix timestamp).' }, 400);
       }
 
       const challengeWindow =
@@ -636,6 +659,9 @@ export function createJobsRouter(deps: JobsRouterDeps): Hono {
       const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
       if (body.buyerRefundBps === undefined || body.buyerRefundBps === null || body.buyerRefundBps === '') {
         return c.json({ success: false, error: 'buyerRefundBps is required (integer 0..10000).' }, 400);
+      }
+      if (typeof body.buyerRefundBps !== 'number' && typeof body.buyerRefundBps !== 'string') {
+        return c.json({ success: false, error: 'buyerRefundBps must be an integer between 0 and 10000.' }, 400);
       }
       const bps = Number(body.buyerRefundBps);
       if (!Number.isInteger(bps) || bps < 0 || bps > 10000) {

@@ -30,4 +30,7 @@ tmp/
 # soroban testutils writes failure snapshots next to the crate
 test_snapshots/
 
+# local demo-video recording workspace (final assets are in docs/assets/)
+.demo-video-work/
+
 cargo-check2.txt

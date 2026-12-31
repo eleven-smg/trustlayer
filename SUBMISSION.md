@@ -68,8 +68,8 @@ is deployed and used by the smoke above.
 ## Human follow-ups (cannot be done in this environment)
 
 1. ~~Create + push public GitHub repo~~ — done: https://github.com/eleven-smg/trustlayer.
-2. Optional: host API + web hosting (no credentials here). Local run instructions are in `README.md`; the frontend/Judge Mode and `npm run judge` are still roadmap items.
-3. Record the demo video following `docs/DEMO_SCRIPT.md`.
+2. Optional: host API + web hosting (no credentials here). Local run instructions are in `README.md`; `npm run judge` is implemented (read-only readiness/walkthrough by default; `-- --live` runs seed + smoke).
+3. Demo video recorded: `docs/assets/trustlayer-demo.mp4` (1:57) with script `docs/DEMO_SCRIPT.md`.
 
 ## Contract source code verification
 
