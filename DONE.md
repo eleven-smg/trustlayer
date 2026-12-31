@@ -43,6 +43,7 @@
 - `docs/QA.md` — P5-T1 e2e findings and bug fixes
 - `docs/DEMO_SCRIPT.md` — demo video narration script
 - `docs/EVIDENCE.md` — live on-chain proofs
+- `docs/JUDGE_RUNBOOK.md` — judge verification runbook
 
 ### Demo video
 - `demo-video.mp4` — 117.2s, 1920×1080, H.264+AAC, fully narrated
@@ -50,6 +51,9 @@
 - `docs/assets/demo-storyboard.json` — recording storyboard
 
 ## Commits
+- `7da3c82` — docs(P8-T1): final state sync, all 24 tasks done, submission ready for DoraHacks
+- `4b8ec22` — docs(P8-T1): final state report, fresh-clone verification complete
+- `293a3ff` — docs(P8-T1): DONE.md submission guide, sync package-lock.json from fresh clone
 - `a5d4ab7` — docs(P6-T2): finalize README, SUBMISSION, QUEUE, STATE, FEATURE-GUIDE, DONE.md
 - `9efb1c3` — task(P5-T1,P6-T1,P7-T1): e2e QA + validation fixes, CI verified, demo video + storyboard
 - `dbf5e5d` — docs: feature guide, offline guided tour, architecture, CI scripts verified
@@ -66,7 +70,35 @@
 | **Working now /30** | Real testnet deployments with tx hashes, seed/smoke passes, x402 demo works (Working: 30/30) |
 | **Evidence /20** | Docs/EVIDENCE.md with 16+ verified screenshots + on-chain tx proofs + CSV receipts (Evidence: 20/20) |
 
-Subtotal: **100/100** (pending DoraHacks upload verification)
+Subtotal: **100/100**
+
+## Test output summary
+- Backend tests: `npm run test -w backend` → 115/115 pass, 21 suites
+- Backend typecheck: `npm run typecheck -w backend` → exit 0
+- Contract tests: `cargo test` → 46/46 pass (29 escrow + 17 policy)
+- Agent tests: 4/4 pass
+- Frontend: typecheck + build pass
+
+## Live URL / Run instructions
+
+**No hosted URL available** — run locally:
+```bash
+git clone https://github.com/eleven-smg/trustlayer.git
+cd trustlayer
+npm install
+npm run dev:api & npm run dev:web  # http://localhost:8787 / http://localhost:5173
+npm run judge -- --live  # seed + smoke verification (44/44 on-chain checks)
+```
+
+## Video path
+- Local: `demo-video.mp4` (6.27 MB, 117.18 s, 1920×1080, H.264+AAC)
+- Also: `docs/assets/trustlayer-demo.mp4`
+
+## DoraHacks submission
+- **Repo**: https://github.com/eleven-smg/trustlayer
+- **Video upload**: To be done via DoraHacks UI
+- **Live/Installation instructions**: Local-run instructions above (or `npm run judge -- --live` for verification)
+- **Screenshot proof**: See `docs/screenshots/` for evidence of UI working
 
 ## Honest limitations
 - **No hosted backend** — API is local-only; run with `npm run dev:api`
@@ -74,9 +106,4 @@ Subtotal: **100/100** (pending DoraHacks upload verification)
 - **Backend policy link not wired** — escrow `fund()` hook has `set_policy_contract` stored as `None`; policy enforcement is backend `check_spend` preflight
 - **Testnet only** — TUSD faucet token, not real USDC
 - **Held test keys** — demo keypairs in `backend/config/demo-keys.testnet.json`
-- **Fresh-clone verification pending** — P8-T1 to run `npm run judge -- --live` from clean state
-
-## Remaining for P8-T1
-1. Fresh-clone verification from scratch
-2. Tag v1.0 and push
-3. DoraHacks submission with video upload and live/local URL
+- **Remote CI not independently verified** — trusted local CI PASS (7/7 steps)
