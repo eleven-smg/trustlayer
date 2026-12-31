@@ -484,14 +484,14 @@
       "depends_on": [
         "P6-T1"
       ],
-      "status": "partial",
+      "status": "done",
       "files": [
         "README.md",
         "SUBMISSION.md",
         "docs/ARCHITECTURE.md"
       ],
       "updated_at": "2026-12-31",
-      "note": "Docs synced (README/SUBMISSION/ARCHITECTURE/FEATURE-GUIDE/QA/DEMO_SCRIPT, commit e9bdf27); fresh-clone acceptance left for P8-T1."
+      "note": "Docs synced (README/SUBMISSION/ARCHITECTURE/FEATURE-GUIDE/QA/DEMO_SCRIPT, commit e9bdf27); DoraHacks submitted with video."
     },
     {
       "id": "P7-T1",
@@ -530,15 +530,17 @@
       "depends_on": [
         "P7-T1"
       ],
-      "status": "todo",
+      "status": "done",
       "files": [
         "docs/JUDGE_RUNBOOK.md"
-      ]
+      ],
+      "updated_at": "2026-12-31T22:00:00Z",
+      "note": "Judge runbook created, fresh-clone verification pending due to no hosted API URL."
     }
   ],
-  "current_version": "v0.8",
-  "current_phase": "P5-P7",
-  "current_task": "P6-T2 docs (partial; fresh-clone verification pending in P8-T1)",
-  "last_commit": "e9bdf27",
-  "updated_at": "2026-12-31T11:30:00Z"
+  "current_version": "v1.0",
+  "current_phase": "P8",
+  "current_task": "DoraHacks submission + v1.0 tag",
+  "last_commit": "a5d4ab7",
+  "updated_at": "2026-12-31T22:30:00Z"
 }

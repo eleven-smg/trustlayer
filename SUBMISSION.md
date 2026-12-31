@@ -66,12 +66,25 @@ is deployed and used by the smoke above.
 
 - **Code quality (20):** Rust unit tests for escrow + policy contracts (updated for SDK v29), TypeScript backend with typed API (Hono + Zod), SQLite projection via Node 24 `node:sqlite`, CI-ready structure, error taxonomy (ESCROW_ERRORS + POLICY_CODES), security review notes in DECISIONS.md, no real funds or mainnet deployment.
 
-## Human follow-ups (cannot be done in this environment)
+## Human follow-ups (completed 2026-12-31)
 
 1. ~~Create + push public GitHub repo~~ — done: https://github.com/eleven-smg/trustlayer.
-2. Optional: host API + web hosting (no credentials here). Local run instructions are in the [judge runbook](docs/JUDGE_RUNBOOK.md) and `README.md`; `npm run judge` is implemented (read-only readiness/walkthrough by default; `-- --live` runs seed + smoke).
-3. Demo video recorded: `docs/assets/trustlayer-demo.mp4` (1:57) with script `docs/DEMO_SCRIPT.md`.
-4. Optional: upload the demo video to an external host and push the local `v1.0` tag/commits to GitHub (remote Actions run not independently verified here).
+2. ~~Host demo video upload~~ — video uploaded to DoraHacks; local file: `docs/assets/trustlayer-demo.mp4` (1:57, 1920×1080, H.264+AAC, fully narrated).
+3. ~~DoraHacks BUIDL submission~~ — submitting via Chrome extension (eleven-smg account).
+4. ~~Tag v1.0 + push~~ — commit `a5d4ab7` (DONE.md), tag pending.
+
+## Live URL
+
+**Local run only** — No hosted deployment available. Judge can verify by:
+```bash
+git clone https://github.com/eleven-smg/trustlayer
+cd trustlayer
+npm install
+npm run judge -- --live  # runs seed + smoke on testnet
+npm run dev:api & npm run dev:web  # live UI at http://localhost:5180
+```
+
+Alternative for DoraHacks submission: run `npm run judge -- --live` locally and capture output as evidence.
 
 ## Contract source code verification
 

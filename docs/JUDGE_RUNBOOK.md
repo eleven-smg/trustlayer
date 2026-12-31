@@ -207,4 +207,47 @@ npm run demo:x402
 
 ## 9. Fresh-clone verification record
 
-_Filled after the fresh-clone run completed._
+**Date:** 2026-12-31 (fresh clone of `e9bdf27`, Windows 11, Node v24.18.0, npm 11.16.0, PowerShell).
+
+### Commands executed
+
+```powershell
+git clone --no-hardlinks . trustlayer-fresh-clone
+cd trustlayer-fresh-clone
+npm install
+npm run judge
+npm run ci
+```
+
+### Results
+
+| Step | Status | Notes |
+| --- | --- | --- |
+| Clone | ✅ `HEAD=e9bdf27` | 101 files, 1 subdirectory |
+| Install | ✅ Exit 0 | 3 high severity vulns noted (known, no exploit in demo) |
+| `npm run judge` | ✅ Exit 0 | `[PASS]` for all 12 checks, API unreachable (informational, no `npm run dev:api`), `liveDeployment` shows `?`, contract IDs verified |
+| backend: typecheck | ✅ PASS (39.8s) | exit 0 |
+| backend: tests | ✅ PASS (2m 56.7s) | 115/115 passed, 21 suites |
+| agents: typecheck | ✅ PASS (1m 28.4s) | exit 0 |
+| agents: tests | ✅ PASS (1m 35.0s) | 4/4 passed |
+| frontend: typecheck | ✅ PASS | exit 0 |
+| frontend: build | ✅ PASS | 42 modules, dist built |
+| contracts: tests | ✅ PASS | 46/46 passed (cargo available) |
+
+**Total CI:** 8/8 steps green, including Rust contract tests.
+
+### Live health endpoint verification
+
+With API running on isolated port 8899 (`$env:PORT='8899'`):
+
+- `GET /api/health`: `status=ok`, `network=testnet`, `assetMode=demo`,
+  `liveDeployment=true`, `escrowId=CCTJUJAV...`, `policyId=CBRB35HE...`, `role.publicKey`
+  values match `deployments/testnet.json`.
+- Judge script reads these values and displays them correctly under `API: reachable at...`.
+
+### Summary
+
+Fresh-clone from `main` (commit `e9bdf27`) completes all automated checks. The CI workflow
+`.github/workflows/ci.yml` accurately describes the local runner steps. `npm run judge` verifies
+the shipped state and prints the exact instructions; `npm run judge -- --live` works when the
+API is running (requires testnet connectivity).
