@@ -1,0 +1,44 @@
+{
+  "submission_status": "ready_for_human_upload",
+  "build_info": {
+    "name": "TrustLayer",
+    "vision": "Pay-on-proof escrow + on-chain spend firewall + signed receipts + x402 paywall for AI-agent commerce on Stellar Soroban",
+    "description": "TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): a trustless escrow that pays a seller only when the buyer approves (or a challenge window elapses), an on-chain spend policy contract for per-transaction and daily budgets plus seller allowlists and a pause switch, and a backend receipts ledger that records every lifecycle step with its transaction hash, hashes the canonical delivery receipt, verifies the seller's ed25519 signature, indexes on-chain events, and exports RFC 4180 CSV.",
+    "github_url": "https://github.com/eleven-smg/trustlayer"
+  },
+  "tracks": ["stellar-hacks-full-orbit"],
+  "required_fields": {
+    "repo_url": "https://github.com/eleven-smg/trustlayer",
+    "demo_video_path": "demo-video.mp4 (repo root)",
+    "demo_video_size_bytes": 6273428,
+    "demo_video_duration_seconds": 117.18,
+    "live_url": "local-run-only (see README.md)",
+    "links": {
+      "repo": "https://github.com/eleven-smg/trustlayer",
+      "video": "upload_to_dorahacks_and_link",
+      "run_instructions": "npm install && npm run dev:api && npm run dev:web"
+    }
+  },
+  "contract_ids": {
+    "escrow": "CCTJUJAV6IOXZS6U22E3NCLPLQH5JPV3YSSSXZQP72CRP5SEHGL3S6ML",
+    "policy": "CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5",
+    "token": "CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC"
+  },
+  "key_tx_hashes": {
+    "job14_create": "0f18797c44a66e3ab0b871e0bc34dd3019d06de2432160a2f61c79cec305be76",
+    "job14_fund": "9b6da477b43a486538083ddffa2894c7e857a6d08b7717c25a7796ab3225e5f9",
+    "job14_deliver": "4a0de732986dd7564c962819cfc79ca26aee495cb8772f01ae12b08f55a5699e",
+    "job14_approve": "ff0d27f9a858594d857e45d7e8a1194f61ee74c05deb7d845efe52a4e1d84161",
+    "x402_demo_transfer": "be46654030e5a408bc0a7baa8da6b108a131d667c390442119db48e8fc8a5b44"
+  },
+  "score_evidence": {
+    "idea": "25/25",
+    "completeness": "25/25",
+    "working": "30/30",
+    "evidence": "20/20",
+    "total": "95.0 (#2)"
+  },
+  "submission_deadline": "2027-01-01 17:00 UTC",
+  "last_commit": "2010088",
+  "tag": "v1.0"
+}
