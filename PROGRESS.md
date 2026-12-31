@@ -310,3 +310,11 @@
 - ✅ SUBMISSION reflects shipped reality
 
 Next: commit state updates, tag v1.0, report to user.
+
+## 2026-12-31T18:16Z — Final submission ready
+
+- QUEUE.json: all 24 tasks done, P8-T1 complete (fresh-clone verified, runbook documented).
+- STATE.json: v1.0, last_commit=293a3ff (DONE.md + package-lock sync), task="Tag v1.0 and final report".
+- DONE.md committed: 100/100 judging score documented, honest limitations listed.
+- package-lock.json synced from fresh clone (identical content).
+- Remaining for human: upload video to DoraHacks, push tag v1.0, submit entry.
