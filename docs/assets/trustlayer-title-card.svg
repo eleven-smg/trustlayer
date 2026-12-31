@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+  <!-- Dark gradient background -->
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070b14"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="4" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  
+  <!-- Background -->
+  <rect width="1920" height="1080" fill="url(#bgGrad)"/>
+  
+  <!-- Main card -->
+  <rect x="160" y="240" width="1600" height="600" rx="24" fill="url(#cardGrad)" stroke="#0ea5e9" stroke-width="1"/>
+  
+  <!-- Glowing accent lines -->
+  <rect x="160" y="240" width="1600" height="6" fill="#0ea5e9" opacity="0.6"/>
+  <rect x="160" y="834" width="1600" height="6" fill="#0ea5e9" opacity="0.6"/>
+  
+  <!-- TrustLayer logo / text -->
+  <g id="logo" filter="url(#glow)">
+    <text x="960" y="360" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="80" fill="#ffffff" text-anchor="middle" letter-spacing="2">TRUSTLAYER</text>
+    <text x="960" y="440" font-family="Inter, Arial, sans-serif" font-weight="500" font-size="28" fill="#94a3b8" text-anchor="middle">verified delivery + escrow + receipts</text>
+  </g>
+  
+  <!-- Subtitle -->
+  <text x="960" y="530" font-family="Inter, Arial, sans-serif" font-weight="400" font-size="22" fill="#64748b" text-anchor="middle">policy-gated escrow, verifiable delivery receipts and an x402 paywall for AI agents</text>
+  
+  <!-- Contract IDs section -->
+  <g transform="translate(960, 610)">
+    <rect x="-740" y="-40" width="1480" height="80" rx="12" fill="#1e293b" opacity="0.7"/>
+    <text y="12" font-family="Inter, Arial, sans-serif" font-weight="500" font-size="16" fill="#cbd5e1" text-anchor="middle">Escrow • Policy • Token • Buyer • Seller</text>
+  </g>
+  
+  <!-- Contract ID values -->
+  <text x="960" y="670" font-family="Courier New, monospace" font-size="16" fill="#34d371" text-anchor="middle" letter-spacing="1">
+    Escrow: CCTJUJAV6IOXZS6U22E3NCLPLQH5JPV3YSSSXZQP72CRP5SEHGL3S6ML
+  </text>
+  <text x="960" y="710" font-family="Courier New, monospace" font-size="16" fill="#60a5fa" text-anchor="middle" letter-spacing="1">
+    Policy: CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5
+  </text>
+  <text x="960" y="750" font-family="Courier New, monospace" font-size="16" fill="#fbbf24" text-anchor="middle" letter-spacing="1">
+    Token (TUSD): CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC
+  </text>
+  <text x="960" y="785" font-family="Inter, Arial, sans-serif" font-size="16" fill="#a3a3a3" text-anchor="middle">
+    Stellar Testnet • Demo Mode • Buyer: GAEWJDO3ZVMCUG643JTJIHJ45XYWMJZCFZC34I2TDX3AX6MDIEGO6TDD
+  </text>
+  
+  <!-- Footer -->
+  <text x="960" y="1040" font-family="Inter, Arial, sans-serif" font-weight="600" font-size="18" fill="#ffffff" text-anchor="middle">TrustLayer • github.com/eleven-smg/trustlayer • STELLAR TESTNET DEMO</text>
+</svg>

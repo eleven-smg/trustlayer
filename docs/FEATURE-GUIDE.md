@@ -25,6 +25,7 @@ Requirements: Node.js >= 24 (the backend uses built-in `node:sqlite`). Testnet o
 | Production builds | `npm run build:api`, `npm run build:web` | Frontend build runs `tsc --noEmit && vite build`. |
 | Local CI | `npm run ci` | Runs backend, agents, frontend and contract checks (`.github/workflows/ci.yml` equivalent). |
 | **Judge convenience script** | `npm run judge` | Read-only readiness check + walkthrough (verified 2026-12-31, exit 0). Add `-- --live` (with the API running) to run `npm run seed` then `npm run smoke`. `--help` prints usage. |
+| **Judge runbook** | read `docs/JUDGE_RUNBOOK.md` | Fresh-clone-to-demo steps, expected outputs, troubleshooting, and the 2026-12-31 fresh-clone verification record. |
 
 Useful environment variables read from source: `PORT` (8787), `HOST` (127.0.0.1), `TRUSTLAYER_DB` (`backend/data/trustlayer.db`), `API_BASE` (CLIs, default `http://127.0.0.1:8787`), `VITE_API_BASE` (frontend, default `/api`), `DEFAULT_CHALLENGE_WINDOW` (300 s), `DEFAULT_DEADLINE` (3600 s), `X402_PRICE` (500000 base units = 0.05 TUSD), `X402_RESOURCE` (`/api/x402/data`), `X402_CHALLENGE_TTL` (600 s), `SEED_CHALLENGE_WINDOW` (60 s).
 

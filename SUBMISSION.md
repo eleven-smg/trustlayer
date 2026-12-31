@@ -11,7 +11,7 @@
 | Requirement | Status | Link / location |
 | --- | --- | --- |
 | Public repo + README | ✅ public repo | https://github.com/eleven-smg/trustlayer · `README.md` |
-| Testnet deployment (contract IDs) | ✅ real deploys (v0.1); v0.2 redeploy in P2-T4 | `deployments/testnet.json`, table below |
+| Testnet deployment (contract IDs) | ✅ real v0.2 deploys + smoke | `deployments/testnet.json`, table below |
 | Deploy tx hashes | ✅ recorded | table below + `STATE.json` |
 | Run instructions / live link | ⚠ local runbook verified from a fresh clone; no hosted link | [judge runbook](docs/JUDGE_RUNBOOK.md) (`npm install`, `npm run judge`, `npm run ci`, `npm run dev:api`, `npm run dev:web`, `npm run seed`, `npm run smoke`); feature guide `docs/FEATURE-GUIDE.md`; guided tour `docs/tour/onboarding.html` |
 | Demo video | ✅ recorded (local file; not uploaded) | `docs/assets/trustlayer-demo.mp4` (1:57 narrated, 1920×1080) + script `docs/DEMO_SCRIPT.md` + title card `docs/assets/title-card.png` |
@@ -44,8 +44,9 @@ verified via `get_job` (state=3 Released) and token `balance` (seller paid):
 Escrow admin = deployer `GCMBOEBM7WJBRMNZ6WXRGHMGYGDWPUW2OO7JPW53MVWMRUAWAH5YIILJ`; verified via
 `get_config` view on-chain. A `set_policy_contract` tx (`44f7cf2df608b965fa40e44acd520fa73dfac047231b8f62eddbb429bc8cec31`)
 confirmed on-chain, but the stellar CLI's `Option<Address>` arg parsing delivered `None` for the
-formats tried, so the stored policy link is not yet set — the escrow `fund()` hook does not depend
-on it (shared `evaluate`; full enforcement is backend-side). It will be set via the TS SDK in P3 (not yet set as of P3-T3, 2026-12-29; P3-T4 policy API/dry-run/fund preflight is in progress).
+formats tried, so the stored policy link remains unset as of 2026-12-31 — the escrow `fund()` hook
+does not depend on it. Policy enforcement is the backend `check_spend` preflight before `fund`
+(see Honest limitations in `README.md`).
 
 **v0.1 (superseded):** policy `CCLTFEKODNW4UG6JQ5IACPUCLLFLZMWCF2E3HQHS46GJAVWHCQ7CB2RY`
 (tx `49fcc219c2b15739ad942c4e6cb31cb30d0c21b8796279ea4ff3fedcacd952be`),
