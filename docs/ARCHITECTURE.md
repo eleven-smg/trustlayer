@@ -45,7 +45,7 @@ backend/
     routes/x402.ts         x402 paywall routes
     routes/*.ts
   config/demo-keys.testnet.json   committed testnet-only throwaway keys
-  test/                    113 backend tests (node:test via tsx)
+  test/                    115 backend tests (node:test via tsx)
   data/                    runtime SQLite dir (default backend/data/trustlayer.db)
 frontend/
   src/
@@ -75,15 +75,15 @@ scripts/
   smoke-e2e.ts             API + on-chain smoke assertions for seeded jobs
   contracts.mjs            contract build/test wrapper (cargo/rustc)
   ci.mjs                   local CI runner (backend/agents/frontend/contract tests)
+  judge.mjs                `npm run judge` readiness check + walkthrough (`--live` runs seed + smoke)
   build-wasm.ps1           Windows wasm build pipeline
   cargo.ps1                cargo wrapper
 deployments/testnet.json   live v0.2 deployment manifest
 docs/EVIDENCE.md           re-runnable evidence and live testnet proof captures
 docs/screenshots/          UI screenshots captured during P4 work
+docs/assets/               demo video, title card and storyboard
+docs/tour/onboarding.html  offline self-contained guided tour
 ```
-
-Notable absent file: `scripts/judge.mjs` is referenced by the root `npm run judge` script but
-does not exist in the repository.
 
 ## 2. System overview
 
@@ -690,30 +690,20 @@ Honest limitations of the shipped build:
 - No automated contract deployment script that fully wires `set_policy_contract` with the TS
   SDK; `deploy.ts` is CLI/manual oriented.
 
-Documentation drift found while reading source (reported to the user; not fixed here because
-this task only adds this document):
+Documentation drift status (reviewed 2026-12-31 after commits `c2a5a80`, `dbf5e5d`,
+`9efb1c3` and the P6/P7 doc sync):
 
-1. `README.md` "Architecture" diagram and "Explicitly not built yet" still say the frontend
-   has no working pages / Jobs, Policies, Receipts, Verify are placeholders, and that
-   `scripts/ci.mjs` and `scripts/contracts.mjs` are not implemented. In the repository, all
-   five pages exist and are wired (see `docs/EVIDENCE.md` sections 13–16), and both scripts
-   exist. `scripts/judge.mjs` (referenced by `npm run judge`) is genuinely missing.
-2. `README.md` "Honest limitations" says UI pages beyond Overview are placeholders — stale for
-   the same reason.
-3. `README.md` / `DECISIONS.md` D-016 state that the backend performs full policy enforcement
-   including `record_spend` (`"the backend performs full policy enforcement (record_spend)"`
-   in D-016, and the escrow comment says spend booking is "handled by the backend when
-   processing delivery"). In the code, the backend only calls `check_spend` as a preflight
-   before `fund`; `record_spend` is never invoked anywhere in the backend, so on-chain
-   `spent_today`/`total_spent` are not updated by the job flow and the escrow hook's synthetic
-   policy (`paused=false`, caps `0`, `allowlist_only=false`) would not enforce real rules even
-   if the link were set.
-4. `README.md` "Current API endpoints" omits the newer routes that exist in code:
-   `GET /api/jobs/:id/deliverable`, `GET /api/jobs/:id/onchain`, `POST /api/verify`,
-   `GET /api/policies/:agent/allowlist`, and `POST /api/x402/demo-pay` (though the latter
-   three are described in `docs/EVIDENCE.md` sections 14–15).
-5. `README.md` says "Jobs, Policies, Receipts, Verify and Judge Mode pages" — there is no
-   separate Judge Mode page; judge mode is a guided checklist card on the Overview page.
-6. `README.md` test count says 113 backend tests (matches `docs/EVIDENCE.md` section 15) and
-   4 agent helper tests; Rust test count in README says 29 escrow + 17 policy (46),
-   consistent with `scripts/build-wasm.ps1` comments.
+- Resolved: earlier README/ARCHITECTURE claims that the frontend pages were placeholders,
+  that `ci.mjs`/`contracts.mjs`/`judge.mjs` were missing, that the new API routes were
+  undocumented, that Judge Mode was a separate page, and that there were 113 backend tests.
+  README and this file now describe the shipped pages, routes, `scripts/judge.mjs` and 115
+  backend tests.
+- Still open: `README.md` / `DECISIONS.md` D-016 state that the backend performs full policy
+  enforcement including `record_spend` (`"the backend performs full policy enforcement
+  (record_spend)"` in D-016, and the escrow comment says spend booking is "handled by the
+  backend when processing delivery"). In the code, the backend only calls `check_spend` as a
+  preflight before `fund`; `record_spend` is never invoked anywhere in the backend, so
+  on-chain `spent_today`/`total_spent` are not updated by the job flow and the escrow hook's
+  synthetic policy (`paused=false`, caps `0`, `allowlist_only=false`) would not enforce real
+  rules even if the link were set. README's limitations now state the backend-preflight
+  limitation, but D-016's wording and the escrow comment still need correction.

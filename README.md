@@ -119,7 +119,7 @@ npm run test -w backend
 ```
 
 - `npm run typecheck -w backend` (or from `backend/`: `npx tsc -p tsconfig.json --noEmit`) — currently exits 0.
-- `npm run test -w backend` (or from `backend/`: `npx tsx --test test/*.test.ts`) — currently 113 tests, 113 pass, 0 fail (21 suites).
+- `npm run test -w backend` (or from `backend/`: `npx tsx --test test/*.test.ts`) — currently 115 tests, 115 pass, 0 fail (21 suites).
 
 Start the API:
 
@@ -195,7 +195,7 @@ Real and verified now:
 - Rust/Soroban contracts (escrow, policy, TUSD demo token) with unit tests (29 escrow + 17 policy on the Rust side) and real testnet deployments (IDs and tx hashes above).
 - Testnet on-chain smoke of a full job lifecycle to `Released` (recorded in `deployments/testnet.json` and `SUBMISSION.md`).
 - TypeScript backend: config loading, Soroban RPC chain client, job lifecycle routes, receipts ledger, ed25519 seller-signed delivery receipts, CSV export, event indexer with dedupe and persisted cursor, SQLite store.
-- 115/115 backend tests passing and backend typecheck clean; 4/4 agents helper tests passing; frontend typecheck + production build pass; local `npm run ci` verified on 2026-12-29.
+- 115/115 backend tests passing and backend typecheck clean; 4/4 agents helper tests passing; frontend typecheck + production build pass; 46/46 contract tests passing; local `npm run ci` verified 7/7 steps on 2026-12-31 (see `docs/EVIDENCE.md` section 17).
 - Real testnet HTTP API lifecycle proof for job 5 (4 SUCCESS txs, indexer picked up events in 0.51s, 4 receipts + CSV, cursor persisted across restart).
 - Real testnet policy proof (P3-T4): policy set/allowlist/pause/unpause txs confirmed SUCCESS, simulator returns decoded codes (0, 2, 4, 5), and a paused policy blocks `POST /api/jobs/6/fund` with 422 `POLICY_REJECTED` (no tx) until unpaused; see `docs/EVIDENCE.md`.
 - Real testnet x402 proof (P3-T5): 402 challenge -> real TUSD transfer -> 200 + signed receipt -> replay 409 (tx `3a1418cc...`); see `docs/EVIDENCE.md` section 9.
@@ -207,7 +207,7 @@ Real and verified now:
 
 Roadmap / not done:
 
-- P7-T1 demo video script/assets and P8-T1 final judge verification pass / tag (see `QUEUE.json`).
+- P6-T2 fresh-clone verification and P8-T1 final judge verification pass / tag / runbook (see `QUEUE.json`). Local quickstart is verified in `docs/QA.md`; no hosted deployment or external video upload.
 - On-chain policy link and `record_spend` are not wired; policy enforcement remains a backend `check_spend` preflight (see limitations).
 
 ## Honest limitations

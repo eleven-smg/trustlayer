@@ -272,3 +272,13 @@
 - Overview now opens with a 7-step `Guided judge checklist` card linking to Policies, Jobs, Verify and Receipts; `index.html` has OG/Twitter meta + inline SVG favicon.
 - Captured 9 full-page screenshots into `docs/screenshots/` (7 desktop 1440×1000 incl. live x402 402→200→409 playground; 2 mobile 390×844). Mobile horizontal overflow: none (scrollWidth 390 = clientWidth 390). Page errors `[]`; only intentional 402/409 network logs.
 - Frontend typecheck exit 0; EVIDENCE section 16. 19/24 tasks done; next P5-T1.
+
+## 2026-12-31 �?" P5-T1 / P6-T1 / P7-T1 packaged + verified (commit 9efb1c3)
+
+- P5-T1: `docs/QA.md` records the fresh-DB testnet QA (isolated backend port 8812; two seed/smoke runs -> jobs #17 Released, #18 Refunded, smoke 44/44 twice; x402 CLI tx `be4665...`; UI demo-pay tx `ee89bc...`; indexer lag, receipts/CSV, verifier, error surfaces). Four validation fixes in `backend/src/routes/jobs.ts` + two regression tests in `backend/test/p3t3.test.ts`.
+- Verification 2026-12-31: `npm run ci` -> CI PASSED 7/7 steps in 12m 32.3s: backend typecheck (50.8s), backend tests 115/115 / 21 suites (3m 7.8s), agents typecheck (43.6s), agents tests 4/4 (1m 27.1s), frontend typecheck (1m 11.9s), frontend build 41 modules (3m 18.9s), contracts 46/46 = 29 escrow + 17 policy (1m 51.9s). `.github/workflows/ci.yml` YAML valid (1 job, 13 steps); remote Actions run not verified.
+- P6-T1: `scripts/judge.mjs` present and committed; `npm run judge` read-only exit 0 (prereqs PASS, API offline noted, walkthrough printed); `npm run judge -- --help` exit 0. `--live` not re-run in this pass (seed + smoke proven directly in `docs/QA.md`).
+- P7-T1: `docs/assets/trustlayer-demo.mp4` (same SHA-256 as root `demo-video.mp4`, 6,273,428 bytes, 117.18 s / 1:57, 1920x1080 H.264 + AAC, audio mean -23.9 dB / max -5.3 dB), `docs/assets/title-card.png` (1920x1080), `docs/assets/demo-storyboard.json`, `docs/DEMO_SCRIPT.md` (12 timed scenes matching `steps.json`). Frames at 0:02, 1:06, 1:40, 1:55 reviewed. Not uploaded externally.
+- Docs synced: README, SUBMISSION, FEATURE-GUIDE, ARCHITECTURE, QA (stale judge/placeholder/video claims corrected; 115 test count; CI evidence). Tour `docs/tour/onboarding.html` static check: ~4.5 MB, 9 embedded PNGs, 0 external URLs/fetch/XHR, arrow-key handlers present; browser click-through not re-run.
+- Commit `9efb1c3` on `main` (matches local `origin/main` ref); state docs updated in a follow-up commit.
+- Truthful queue: 22/24 done, P6-T2 partial (docs done, fresh-clone verification pending), P8-T1 todo. Next: P6-T2 fresh-clone check + P8-T1 judge runbook/tag, optional hosted deploy, external video upload / DoraHacks submission (human).

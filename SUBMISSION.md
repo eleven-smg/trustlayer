@@ -13,8 +13,8 @@
 | Public repo + README | ✅ public repo | https://github.com/eleven-smg/trustlayer · `README.md` |
 | Testnet deployment (contract IDs) | ✅ real deploys (v0.1); v0.2 redeploy in P2-T4 | `deployments/testnet.json`, table below |
 | Deploy tx hashes | ✅ recorded | table below + `STATE.json` |
-| Run instructions / live link | ⏳ local quickstart only; no hosted link yet (P6-T2) | `README.md` quickstart (`npm run dev:api`); Judge Mode / `npm run judge` not implemented yet |
-| Demo video | ⏳ P7-T1 | `docs/DEMO_SCRIPT.md` (script), video to be recorded |
+| Run instructions / live link | ⚠ local quickstart only; no hosted link yet (P6-T2) | `README.md` quickstart (`npm run dev:api`, `npm run dev:web`); `npm run judge` readiness check + walkthrough (`-- --live` runs seed + smoke); guided tour `docs/tour/onboarding.html` |
+| Demo video | ✅ recorded (local file; not uploaded) | `docs/assets/trustlayer-demo.mp4` (1:57 narrated, 1920×1080) + script `docs/DEMO_SCRIPT.md` + title card `docs/assets/title-card.png` |
 | Work done Dec 14–29 | ✅ | git history from 2026-12-20 |
 
 ## Testnet deployments (real, verifiable)

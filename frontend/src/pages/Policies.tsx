@@ -750,13 +750,13 @@ export default function Policies() {
                 <code className="font-mono text-slate-300">check_spend</code> before submitting anything.
               </li>
               <li>
-                <span className="font-semibold text-slate-200">2.</span> A rejection (code 2 paused, 3 seller not allowlisted,
-                4 per-tx cap, 5 daily cap) returns HTTP 422 <code className="font-mono text-slate-300">POLICY_REJECTED</code>{' '}
+                <span className="font-semibold text-slate-200">2.</span> A rejection (code 2 paused, 3 invalid amount,
+                4 per-tx cap, 5 seller not allowlisted, 6 daily cap) returns HTTP 422 <code className="font-mono text-slate-300">POLICY_REJECTED</code>{' '}
                 with no transaction.
               </li>
               <li>
                 <span className="font-semibold text-slate-200">3.</span> Allowed spends submit the real fund transaction; the
-                contract enforces the same rules on-chain.
+                policy is enforced by this preflight against the live on-chain policy before funding.
               </li>
             </ol>
           </Card>

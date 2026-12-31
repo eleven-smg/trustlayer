@@ -1,13 +1,15 @@
 {
-  "current_version": "v0.5",
-  "current_phase": "P4",
-  "current_task": "P4-T5: Judge Mode polish + responsive pass + screenshots",
-  "last_commit": "P4-T4 (pending commit)",
-  "updated_at": "2026-12-29T16:00:00Z",
-  "test_status": "backend typecheck exit 0; 113/113 backend tests pass (21 suites); targeted P4-T4 suites 92 tests/19 suites pass; frontend typecheck + vite build exit 0; live P4-T4 proof (receipts page/CSV/filter/modal, verify valid/tampered, x402 402->pay->200->409 replay) and P4-T2 UI dispute/resolve click on job 16 recorded in docs/EVIDENCE.md section 15 with screenshots; headless Chrome recheck 0 console/page errors; 18/24 tasks done",
-  "next_up": "P4-T5 Judge Mode polish/screenshots, P5-T1 e2e bug bash, P6-T1 CI/hardening, P6-T2 docs, P7-T1 demo script/video, P8-T1 judge runbook/tag, push and DoraHacks submission.",
+  "current_version": "v0.8",
+  "current_phase": "P5-P7",
+  "current_task": "P6-T2 docs (partial; fresh-clone verification pending in P8-T1)",
+  "last_commit": "9efb1c3 (P5-T1/P6-T1/P7-T1)",
+  "updated_at": "2026-12-31T11:05:00Z",
+  "test_status": "2026-12-31: npm run ci 7/7 PASS (12m32.3s): backend typecheck exit 0; backend tests 115/115 pass (21 suites); agents typecheck exit 0; agents tests 4/4 pass; frontend typecheck exit 0; frontend build exit 0 (41 modules); contracts 46/46 pass (29 escrow + 17 policy). npm run judge read-only exit 0; --help exit 0; --live not re-run. Live QA (2026-12-29, re-checked 2026-12-31) in docs/QA.md: fresh DB seed/smoke twice -> jobs #17 Released, #18 Refunded, smoke 44/44 twice; x402 CLI + UI demo-pay; receipts/CSV, verifier, error surfaces. Demo video verified 117.18s 1920x1080 H.264+AAC. 22/24 tasks done, P6-T2 partial, P8-T1 todo.",
+  "next_up": "P8-T1 judge verification pass: fresh clone + install/test/seed/walkthrough runbook, tag v1.0; finish P6-T2 fresh-clone acceptance; optional hosted deployment; external demo video upload / DoraHacks submission (human follow-up).",
   "blockers": [
-    "browse extension relay intermittently stops answering; headless Chrome CDP can be used for local UI verification/screenshots, user signed-in Chrome profile still needed for DoraHacks"
+    "No hosted deployment credentials/URL; local-run only",
+    "No external video host upload; demo video committed locally in docs/assets",
+    "No gh CLI auth verified in this pass; remote GitHub Actions run not independently checked"
   ],
   "contract_ids": {
     "policy": "CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5",
@@ -35,7 +37,9 @@
     "job13_create": "c8d75526bec42a3145f4ee1ee492486e4941a66045035e7505b1b4fc2c5a4ede",
     "job13_fund": "2d403761d02bcbbbf9bebe2471a1e736e093b7fc53dd2d0600e047f31fc6bbc9",
     "job13_deliver": "6f4cd7dbfb8f6ab83e63450a3f1ad353988774896ffee95a963fcc516ed6bfd5",
-    "job13_approve": "9adedfb69e0ee54a076e982168e8222f43d2df2a1897497c05dcc7fb69875f66"
+    "job13_approve": "9adedfb69e0ee54a076e982168e8222f43d2df2a1897497c05dcc7fb69875f66",
+    "p5t1_x402_cli_transfer": "be46654030e5a408bc0a7baa8da6b108a131d667c390442119db48e8fc8a5b44",
+    "p5t1_x402_ui_demopay": "ee89bc07aa5678e1610a6eae3f707e0a2350d7cc0bd3982795dd5d5a776ff35f"
   },
   "version": "v0.3",
   "token_contract": "CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC"

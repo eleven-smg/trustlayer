@@ -10,15 +10,21 @@ import Policies from './pages/Policies';
 import Receipts from './pages/Receipts';
 import Verify from './pages/Verify';
 
-function RoutePlaceholder({ title, description }: { title: string; description: string }) {
+function RoutePlaceholder({
+  title,
+  description,
+  emptyTitle,
+  emptyDescription,
+}: {
+  title: string;
+  description: string;
+  emptyTitle: string;
+  emptyDescription: string;
+}) {
   return (
     <div>
       <PageHeader eyebrow="TrustLayer workspace" title={title} description={description} />
-      <EmptyState
-        icon="◇"
-        title="This surface is next in the build queue"
-        description="The design system, navigation and typed API client are ready. The full page for this route lands in the next roadmap slice."
-      />
+      <EmptyState icon="◇" title={emptyTitle} description={emptyDescription} />
     </div>
   );
 }
@@ -36,8 +42,10 @@ function Router() {
         <JobDetail jobId={id} />
       ) : (
         <RoutePlaceholder
-          title={`Job #${segments[1]}`}
-          description="State timeline, role actions, receipts and on-chain links for a single escrow job."
+          title={`Job "${segments[1]}"`}
+          description="Job ids are positive integers (for example #/jobs/14)."
+          emptyTitle="Invalid job id"
+          emptyDescription="Open Jobs to pick a job from the list."
         />
       );
     } else {
@@ -54,7 +62,9 @@ function Router() {
     page = (
       <RoutePlaceholder
         title="Not found"
-        description="That route does not exist. Use the navigation to return to the dashboard."
+        description="That route does not exist."
+        emptyTitle="Page not found"
+        emptyDescription="Use the navigation to return to the dashboard."
       />
     );
   }

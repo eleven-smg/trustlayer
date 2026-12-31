@@ -441,10 +441,12 @@
         "P4-T5",
         "P3-T7"
       ],
-      "status": "todo",
+      "status": "done",
       "files": [
         "docs/QA.md"
-      ]
+      ],
+      "updated_at": "2026-12-31",
+      "note": "docs/QA.md live testnet QA + jobs.ts validation fixes + 2 regression tests; 115/115 backend tests (2026-12-31 CI)."
     },
     {
       "id": "P6-T1",
@@ -460,11 +462,13 @@
       "depends_on": [
         "P5-T1"
       ],
-      "status": "todo",
+      "status": "done",
       "files": [
         ".github/workflows/ci.yml",
         "backend/test/"
-      ]
+      ],
+      "updated_at": "2026-12-31",
+      "note": "npm run ci 7/7 PASS locally (2026-12-31); ci.yml YAML valid; judge.mjs committed and read-only run verified; remote GitHub Actions run not verified."
     },
     {
       "id": "P6-T2",
@@ -480,12 +484,14 @@
       "depends_on": [
         "P6-T1"
       ],
-      "status": "todo",
+      "status": "partial",
       "files": [
         "README.md",
         "SUBMISSION.md",
         "docs/ARCHITECTURE.md"
-      ]
+      ],
+      "updated_at": "2026-12-31",
+      "note": "README/SUBMISSION/ARCHITECTURE/FEATURE-GUIDE/QA/DEMO docs synced; fresh-clone acceptance left for P8-T1."
     },
     {
       "id": "P7-T1",
@@ -501,11 +507,13 @@
       "depends_on": [
         "P6-T2"
       ],
-      "status": "todo",
+      "status": "done",
       "files": [
         "docs/DEMO_SCRIPT.md",
         "docs/assets/"
-      ]
+      ],
+      "updated_at": "2026-12-31",
+      "note": "docs/DEMO_SCRIPT.md (1:57) + docs/assets/trustlayer-demo.mp4 + title-card.png + demo-storyboard.json verified 2026-12-31; not uploaded externally."
     },
     {
       "id": "P8-T1",
@@ -528,9 +536,9 @@
       ]
     }
   ],
-  "current_version": "v0.5",
-  "current_phase": "P4",
-  "current_task": "P4-T4: Receipts ledger + CSV + verifier + x402 playground",
-  "last_commit": "964c746",
-  "updated_at": "2026-12-29T13:55:00Z"
+  "current_version": "v0.8",
+  "current_phase": "P5-P7",
+  "current_task": "P6-T2 docs (partial; fresh-clone verification pending in P8-T1)",
+  "last_commit": "9efb1c3",
+  "updated_at": "2026-12-31T11:05:00Z"
 }

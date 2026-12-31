@@ -1,6 +1,6 @@
 # TrustLayer QA — P5-T1 end-to-end integration + bug bash
 
-Date: 2026-12-29 (UTC), final QA re-check 2026-12-31. Repository: `C:\Users\Devine\full-orbit\trustlayer`. P5-T1 started from commit `04d9302`; commits `c2a5a80` and `dbf5e5d` (P4-T5/P6 docs, frontend and scripts) are also in history. The working tree carries this task's `backend/src/routes/jobs.ts` fix, two uncommitted regression tests in `backend/test/p3t3.test.ts` covering the new guards (present in the tree; P5-T1 did not edit tests), `scripts/judge.mjs`, and this `docs/QA.md`. No commit was made by P5-T1.
+Date: 2026-12-29 (UTC), final QA re-check 2026-12-31. Repository: `C:\Users\Devine\full-orbit\trustlayer`. P5-T1 started from commit `04d9302`; commits `c2a5a80` and `dbf5e5d` (P4-T5/P6 docs, frontend and scripts) are also in history. The P5-T1 changes were committed in `9efb1c3` (`backend/src/routes/jobs.ts` validation fix, two regression tests in `backend/test/p3t3.test.ts` covering the new guards, `scripts/judge.mjs`, `docs/QA.md`, plus P6/P7 deliverables); P5-T1 itself made no commit before that packaging commit.
 
 This run exercised the documented judge flow (`npm run seed` + `npm run smoke`) twice from a **fresh SQLite DB**, plus the x402 demo, receipts/CSV, indexer lag, policy simulator, verifier, and error surfaces, against the real Stellar testnet contracts in `deployments/testnet.json`.
 
@@ -247,7 +247,7 @@ No other defects were found in `scripts/seed.ts`, `scripts/smoke-e2e.ts`, the x4
 - Policy mutation routes use the server-held owner key and are unauthenticated (existing demo limitation, documented in README/PROGRESS).
 - `GET /api/jobs/17/fund` returns 409 `INVALID_STATE` while contract-rejected lifecycle actions (deliver/dispute/approve/auto-release/resolve) return 422 `CONTRACT_REJECTED`; both are non-2xx error surfaces, the difference reflects local pre-checks vs on-chain simulation.
 - The local machine's lingling proxy environment must be cleared for backend/script RPC processes or RPC calls may intermittently fail (see section 1).
-- `scripts/judge.mjs` (`npm run judge`) is present in the working tree: default mode is a read-only prerequisite check and walkthrough; `npm run judge -- --live` runs `npm run seed` then `npm run smoke`. P5-T1 verified the documented judge flow directly via `npm run seed` + `npm run smoke`; `scripts/judge.mjs` itself was not executed as part of this audit.
+- `scripts/judge.mjs` (`npm run judge`) is committed (commit `9efb1c3`): default mode is a read-only prerequisite check and walkthrough; `npm run judge -- --live` runs `npm run seed` then `npm run smoke`. P5-T1 verified the documented judge flow directly via `npm run seed` + `npm run smoke`; on 2026-12-31 the read-only `npm run judge` (exit 0) and `npm run judge -- --help` (exit 0) were also executed (see `docs/EVIDENCE.md` section 17). `--live` was not re-executed during the 2026-12-31 re-check.
 
 ## 12. Log and evidence paths
 

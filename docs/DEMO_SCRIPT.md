@@ -27,6 +27,14 @@ The narration text below is exactly the caption voiced in each segment of the re
 
 Total: **1:57**.
 
+## Verification (2026-12-31)
+
+- `ffprobe`: duration **117.181333 s** (1:57), video **h264 1920×1080**, audio **aac**; file size 6,273,428 bytes.
+- `docs/assets/trustlayer-demo.mp4` is byte-identical to root `demo-video.mp4` (SHA-256 match); `docs/assets/title-card.png` is 1920×1080.
+- Audio level check: mean −23.9 dB, max −5.3 dB (audible narration, no clipping).
+- Spot-checked frames at 0:02 (title card), 1:06 (Step 6/10, Verify job #14 valid receipt + x402 playground), 1:40 (Step 10/10, Receipts ledger 17 receipts), 1:55 (outro). Burned-in captions match the storyboard and the table above.
+- The video is committed in the repository only — it has **not** been uploaded to an external video host.
+
 ## Claims checklist (every spoken claim is shown on screen)
 
 - Policy-gated escrow, receipts, x402 paywall → Dashboard checklist (scene 2), Jobs/Job 16 (scenes 3–4), Verify (scene 7), x402 402→200→409 (scenes 8–10).

@@ -341,3 +341,51 @@ Date: 2026-12-29 (UTC). Headless Chrome CDP (`shots-cdp.mjs`, temp) against Vite
 - Screenshots captured into `docs/screenshots/` at 1440×1000 full-page: `01-overview.png`, `02-jobs.png`, `03-job-detail-resolved.png` (Job #16 Resolved, 2500/7500 split), `04-policies.png`, `05-receipts.png`, `06-verify-valid.png`, `07-x402-playground.png` (402 challenge → demo pay 200 → replay 409 in the same UI run). Mobile 390×844: `08-mobile-overview.png`, `09-mobile-receipts.png`; mobile horizontal overflow check `scrollWidth 390 === clientWidth 390`.
 - Console check during the capture run: page errors `[]`; only expected network log entries are the intentional x402 HTTP 402 and replay HTTP 409 responses.
 - `npm run typecheck --workspace frontend` exit 0 after the Overview change. Screenshots viewed and confirmed readable (judge checklist card, x402 playground, mobile overview).
+
+## 17. P5-T1 / P6 / P7 verification and packaging (2026-12-31)
+
+Date: 2026-12-31 (local `C:\Users\Devine\full-orbit\trustlayer`, commit `9efb1c3`; local `main` and `origin/main` both resolved to `9efb1c3` before the state-doc follow-up commit). No secrets are included.
+
+### P5-T1 — live QA evidence
+
+- QA report: `docs/QA.md` (P5-T1 end-to-end integration + bug bash, run 2026-12-29, re-checked 2026-12-31). Isolated backend on port 8812 and fresh SQLite DB; two `seed`/`smoke` runs on Stellar testnet produced job #17 `Released` and job #18 `Refunded`, both smoke runs `44/44` passed; x402 CLI transfer tx `be46654030e5a408bc0a7baa8da6b108a131d667c390442119db48e8fc8a5b44`; UI demo-pay tx `ee89bc07aa5678e1610a6eae3f707e0a2350d7cc0bd3982795dd5d5a776ff35f`; receipts/CSV, verifier, indexer lag probes and error surfaces recorded in `docs/QA.md` sections 5–10.
+- Input-validation fixes in `backend/src/routes/jobs.ts` (address/contract-id validation, i128/safe-integer amount guard, safe-integer deadline guard, scalar type guard for `buyerRefundBps`) and two regression tests in `backend/test/p3t3.test.ts`; committed in `9efb1c3`.
+- Backend suite after the fixes: `npm run test:api` -> **115 tests, 21 suites, 115 pass, 0 fail**.
+
+### P6 — local CI and judge script
+
+`npm run ci` (with proxy env cleared) on 2026-12-31 -> **CI PASSED**, exit 0, 7/7 steps, total **12m 32.3s**:
+
+| Step | Result | Duration |
+| --- | --- | --- |
+| backend: typecheck | PASS (exit 0) | 50.8s |
+| backend: tests | PASS — 115 tests / 21 suites / 115 pass / 0 fail | 3m 7.8s |
+| agents: typecheck | PASS (exit 0) | 43.6s |
+| agents: tests | PASS — 4 tests / 4 pass / 0 fail | 1m 27.1s |
+| frontend: typecheck | PASS (exit 0) | 1m 11.9s |
+| frontend: build | PASS — 41 modules; `dist/index.html` 1.42 kB, CSS 45.93 kB, JS 340.12 kB | 3m 18.9s |
+| contracts: tests | PASS — 29 escrow + 17 policy = 46 passed, 0 failed | 1m 51.9s |
+
+- `.github/workflows/ci.yml` parses as YAML with PyYAML: 1 job (`ci`), 13 steps. Remote GitHub Actions execution was not verified in this pass.
+- `npm run judge` (read-only default): exit 0. All prerequisite checks PASS (Node v24.18.0, required files, three testnet contract IDs in `deployments/testnet.json`, `node_modules`); API reported not reachable at `http://127.0.0.1:8787` because no backend was running; walkthrough printed; final line `Judge readiness: OK (read-only check).`
+- `npm run judge -- --help`: exit 0, prints usage for default and `--live` modes.
+- `--live` (`seed` + `smoke`) was not re-run in this pass; the same flow was verified directly in `docs/QA.md` (2026-12-29 runs) against the isolated backend.
+
+### P7 — demo video deliverables
+
+- `docs/assets/trustlayer-demo.mp4` is byte-identical to root `demo-video.mp4` (SHA-256 match), **6,273,428 bytes**, `ffprobe` duration **117.181333 s (1:57)**, 1920×1080 H.264 video + AAC audio. Audio levels: mean −23.9 dB, max −5.3 dB.
+- `docs/assets/title-card.png` 1920×1080 PNG; `docs/assets/demo-storyboard.json` matches the 12-step storyboard used for the recording; `docs/DEMO_SCRIPT.md` lists the same 12 captions and timings (total 1:57).
+- Spot-checked extracted frames: 0:02 title card (`STELLAR TESTNET DEMO / TrustLayer / Policy-gated escrow...`), 1:06/Step 6 Verify page with job #14 `Valid receipt` + x402 playground, 1:40/Step 10 Receipts ledger (17 receipts: 12 escrow, 5 x402) with Download CSV, 1:55 outro (`TRY IT / TrustLayer / github.com/eleven-smg/trustlayer`). Captions burned into each frame match `docs/DEMO_SCRIPT.md` and `steps.json`.
+- The video is committed locally in the repository; it was **not uploaded** to an external video host.
+
+### Docs and offline tour check
+
+- Synced `README.md`, `SUBMISSION.md`, `docs/FEATURE-GUIDE.md`, `docs/ARCHITECTURE.md`, `docs/QA.md` with the shipped `scripts/judge.mjs`, commit `9efb1c3`, validation fixes and demo assets (removed stale "judge missing/broken", "pages are placeholders", "video to be recorded" claims where present).
+- `docs/tour/onboarding.html`: 4,521,849 bytes, 9 embedded PNG data URIs, 0 external `http(s)://` URLs, 0 `fetch(`/XHR calls, ArrowLeft/ArrowRight and keydown handlers present. Static/self-contained check passed; a full browser click-through was not re-run during this re-check (the tour content is based on the same screenshots and UI source verified in sections 13–16).
+
+### Remaining gaps after this pass
+
+- P6-T2 fresh-clone acceptance run and P8-T1 judge runbook/tag/rehearsal are still open (tracked in `QUEUE.json`).
+- No hosted deployment / live public URL; no external upload of the demo video.
+- Policy enforcement remains a backend `check_spend` preflight; on-chain `set_policy_contract` link and `record_spend` are not wired (documented in `README.md` / `docs/ARCHITECTURE.md`).
+- Remote GitHub Actions run and browser click-through of the offline tour were not independently verified here.
