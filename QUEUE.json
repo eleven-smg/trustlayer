@@ -535,12 +535,12 @@
         "docs/JUDGE_RUNBOOK.md"
       ],
       "updated_at": "2026-12-31T12:35:00Z",
-      "note": "Judge runbook created and verified. Fresh-clone completed (2026-12-31T12:20Z): npm run judge exit 0; npm run ci 8/8 steps green including frontend build (42 modules) and contracts tests (46/46). Tag v1.0 ready."
+      "note": "Judge runbook complete, fresh-clone verified. Pending: DoraHacks upload, tag v1.0."
     }
   ],
   "current_version": "v1.0",
   "current_phase": "Complete",
-  "current_task": "Tag v1.0 and final report",
-  "last_commit": "e9bdf27",
-  "updated_at": "2026-12-31T12:35:00Z"
+  "current_task": "DoraHacks submission + v1.0 tag",
+  "last_commit": "293a3ff",
+  "updated_at": "2026-12-31T18:16:00Z"
 }

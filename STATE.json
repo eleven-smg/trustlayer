@@ -1,11 +1,11 @@
 {
   "current_version": "v1.0",
   "current_phase": "P8-T1",
-  "current_task": "P8-T1: fresh clone verification + final tag v1.0",
-  "last_commit": "e9bdf27 (P6-T2 sync + judge runbook)",
-  "updated_at": "2026-12-31T12:35:00Z",
+  "current_task": "Tag v1.0 and final report",
+  "last_commit": "293a3ff (DONE.md + package-lock sync)",
+  "updated_at": "2026-12-31T18:16:00Z",
   "test_status": "2026-12-31T12:35Z: Fresh-clone verified. npm run judge read-only exit 0. npm run ci 8/8 steps green: backend typecheck (39.8s), backend tests 115/115 pass (21 suites), agents typecheck (1m 28s), agents tests 4/4 pass, frontend typecheck+build (23s, 42 modules, JS 340.16 kB), contracts tests 46/46 pass (29 escrow + 17 policy). Live health endpoint verified: network=testnet, assetMode=demo, liveDeployment=true, escrowId=policyId=contract IDs present. Total CI: ~12m 30s.",
-  "next_up": "Tag v1.0, finalize PROGRESS.md and QUEUE.json, final report to user.",
+  "next_up": "Push tag v1.0 to origin, submit DoraHacks entry with video URL",
   "blockers": [
     "No hosted deployment/URL",
     "No external video host upload (demo video at docs/assets/trustlayer-demo.mp4)",
