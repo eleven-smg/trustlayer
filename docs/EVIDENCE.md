@@ -18,7 +18,7 @@ Result: exit code 0, no output (no type errors).
 npx tsx --test test/*.test.ts
 ```
 
-Result: `tests 49`, `suites 12`, `pass 49`, `fail 0`, `cancelled 0`, `skipped 0`, `todo 0`.
+Result: `tests 115`, `suites 21`, `pass 115`, `fail 0`, `cancelled 0`, `skipped 0`, `todo 0`.
 
 Equivalent workspace command from the repo root: `npm run typecheck -w backend` and `npm run test -w backend`.
 
