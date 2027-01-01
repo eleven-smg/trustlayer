@@ -13,8 +13,9 @@
 | Public repo + README | ✅ public repo | https://github.com/eleven-smg/trustlayer · `README.md` |
 | Testnet deployment (contract IDs) | ✅ real v0.2 deploys + smoke | `deployments/testnet.json`, table below |
 | Deploy tx hashes | ✅ recorded | table below + `STATE.json` |
-| Run instructions / live link | ⚠ local runbook verified from a fresh clone; no hosted link | [judge runbook](docs/JUDGE_RUNBOOK.md) (`npm install`, `npm run judge`, `npm run ci`, `npm run dev:api`, `npm run dev:web`, `npm run seed`, `npm run smoke`); feature guide `docs/FEATURE-GUIDE.md`; guided tour `docs/tour/onboarding.html` |
-| Demo video | ✅ recorded (local file; not uploaded) | `docs/assets/trustlayer-demo.mp4` (1:57 narrated, 1920×1080) + script `docs/DEMO_SCRIPT.md` + title card `docs/assets/title-card.png` |
+| Run instructions / live link | ✅ public live demo + local runbook | Live: https://9ionwp-ip-105-117-21-169-free.tunnelmole.net/ (HTTP 200, temporary HTTPS tunnel to local API + web app). [judge runbook](docs/JUDGE_RUNBOOK.md) (`npm install`, `npm run judge`, `npm run ci`, `npm run dev:api`, `npm run dev:web`, `npm run seed`, `npm run smoke`); feature guide `docs/FEATURE-GUIDE.md`; guided tour `docs/tour/onboarding.html` |
+| Demo video | ✅ public HTTPS video | https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4 (HTTP 200, `video/mp4`, 6,273,428 bytes); local `docs/assets/trustlayer-demo.mp4` (1:57 narrated, 1920×1080) + script `docs/DEMO_SCRIPT.md` + title card `docs/assets/title-card.png` |
+| DoraHacks BUIDL | ✅ submitted + published to hackathon 2507 track 4848 | BUIDL https://dorahacks.io/build/57979 (id `57979`), application id `63742` |
 | Work done Dec 14–29 | ✅ | git history from 2026-12-20 |
 
 ## Testnet deployments (real, verifiable)
@@ -46,7 +47,7 @@ Escrow admin = deployer `GCMBOEBM7WJBRMNZ6WXRGHMGYGDWPUW2OO7JPW53MVWMRUAWAH5YIIL
 confirmed on-chain, but the stellar CLI's `Option<Address>` arg parsing delivered `None` for the
 formats tried, so the stored policy link remains unset as of 2026-12-31 — the escrow `fund()` hook
 does not depend on it. Policy enforcement is the backend `check_spend` preflight before `fund`
-(see Honest limitations in `README.md`).
+(see Production readiness in `README.md`).
 
 **v0.1 (superseded):** policy `CCLTFEKODNW4UG6JQ5IACPUCLLFLZMWCF2E3HQHS46GJAVWHCQ7CB2RY`
 (tx `49fcc219c2b15739ad942c4e6cb31cb30d0c21b8796279ea4ff3fedcacd952be`),
@@ -66,25 +67,26 @@ is deployed and used by the smoke above.
 
 - **Code quality (20):** Rust unit tests for escrow + policy contracts (updated for SDK v29), TypeScript backend with typed API (Hono + Zod), SQLite projection via Node 24 `node:sqlite`, CI-ready structure, error taxonomy (ESCROW_ERRORS + POLICY_CODES), security review notes in DECISIONS.md, no real funds or mainnet deployment.
 
-## Human follow-ups (completed 2026-12-31)
+## Submission record (2027-01-01)
 
-1. ~~Create + push public GitHub repo~~ — done: https://github.com/eleven-smg/trustlayer.
-2. ~~Host demo video upload~~ — video uploaded to DoraHacks; local file: `docs/assets/trustlayer-demo.mp4` (1:57, 1920×1080, H.264+AAC, fully narrated).
-3. ~~DoraHacks BUIDL submission~~ — submitting via Chrome extension (eleven-smg account).
-4. ~~Tag v1.0 + push~~ — commit `a5d4ab7` (DONE.md), tag pending.
+- **DoraHacks BUIDL:** id `57979` — https://dorahacks.io/build/57979 (owner `362389` / `eleven-smg`)
+- **Hackathon application:** id `63742`, hackathon `2507`, track `4848` (Default Track), status accepted
+- **Public live demo:** https://9ionwp-ip-105-117-21-169-free.tunnelmole.net/ (HTTP 200, temporary HTTPS tunnel to the local API + web app)
+- **Public demo video:** https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4 (HTTP 200, `video/mp4`, 6,273,428 bytes)
+- **Repository:** https://github.com/eleven-smg/trustlayer
+- **Proof file:** `docs/submission/dorahacks-submission.json`
+- **Moderation note:** BUIDL detail has `review_status: 0`; the public build page currently shows "This Build is not publicly visible yet" pending DoraHacks moderation. The publish API returned `success: true` with application `63742` on track `4848`.
 
 ## Live URL
 
-**Local run only** — No hosted deployment available. Judge can verify by:
+Public demo: https://9ionwp-ip-105-117-21-169-free.tunnelmole.net/ (temporary HTTPS tunnel; if it is offline, run locally). Judge can also verify from a fresh clone:
 ```bash
 git clone https://github.com/eleven-smg/trustlayer
 cd trustlayer
 npm install
 npm run judge -- --live  # runs seed + smoke on testnet
-npm run dev:api & npm run dev:web  # live UI at http://localhost:5180
+npm run dev:api & npm run dev:web  # local API http://localhost:8787 / UI http://localhost:5173
 ```
-
-Alternative for DoraHacks submission: run `npm run judge -- --live` locally and capture output as evidence.
 
 ## Contract source code verification
 

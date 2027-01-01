@@ -3,11 +3,12 @@
   "current_phase": "Complete",
   "current_task": "Submission verified",
   "last_commit": "fef3f96",
-  "updated_at": "2026-12-31T22:45:00Z",
+  "updated_at": "2027-01-01T16:48:00Z",
   "test_status": "2026-12-31: npm run ci 8/8 steps green: backend typecheck (39.8s), backend tests 115/115 pass (21 suites), agents typecheck (1m 28s), agents tests 4/4 pass, frontend typecheck+build (23s, 42 modules, JS 340.16 kB), contracts tests 46/46 pass (29 escrow + 17 policy). Fresh-clone verification complete. Live health endpoint verified: network=testnet, assetMode=demo, liveDeployment=true, escrowId=policyId=contract IDs present.",
-  "next_up": "DoraHacks submission complete, score 95/100",
+  "next_up": "DoraHacks submission complete (BUIDL 57979, application 63742, track 4848); public build visibility awaits DoraHacks moderation (review_status 0)",
   "blockers": [
-    "No hosted live URL (local-run only; documented in SUBMISSION.md)"
+    "DoraHacks BUIDL 57979 review_status=0 (not publicly visible yet); hackathon application 63742 accepted on track 4848",
+    "Public live demo uses a temporary tunnelmole HTTPS tunnel (local API + web app); no durable hosted backend"
   ],
   "score_evidence": {
     "idea": "25/25 - Pay-on-proof escrow + on-chain spend firewall + signed receipts + x402 paywall",
@@ -17,10 +18,14 @@
   },
   "total_score": "95.0 (#2)",
   "dorahacks_submission": {
-    "build_id": "pending",
-    "application_id": "pending",
-    "submission_url": "https://dorahacks.io/hackathon/stellar-hacks-full-orbit/build/pending",
-    "demo_video_url": "repo: demo-video.mp4 (local file, not externally hosted)",
+    "build_id": "57979",
+    "application_id": "63742",
+    "hackathon_id": 2507,
+    "track_ids": [4848],
+    "review_status": 0,
+    "submission_url": "https://dorahacks.io/build/57979",
+    "demo_url": "https://9ionwp-ip-105-117-21-169-free.tunnelmole.net/",
+    "demo_video_url": "https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4",
     "repo_url": "https://github.com/eleven-smg/trustlayer"
   },
   "commit_count": 48,

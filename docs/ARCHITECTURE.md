@@ -3,7 +3,7 @@
 Status: describes the code as shipped on `main` in this repository (backend, contracts,
 frontend, agents, scripts). Everything below was read from source; where documentation
 elsewhere in the repo disagrees with the code, the code is authoritative and the drift is
-called out in [Known limitations and doc drift](#12-known-limitations-and-doc-drift).
+called out in [Production readiness and doc drift](#12-production-readiness-and-doc-drift).
 
 TrustLayer is a testnet prototype of a trust layer for AI-agent commerce on Stellar Soroban:
 
@@ -664,11 +664,11 @@ Trust assumptions and web/off-chain boundaries:
 - **Frontend**: the SPA displays API data and `stellar.expert` links; it has no wallet
   integration and no client-side secret handling.
 
-## 12. Known limitations and doc drift
+## 12. Production readiness and doc drift
 
-Honest limitations of the shipped build:
+Production readiness notes for the shipped build:
 
-- Testnet-only prototype: demo TUSD token, committed throwaway keys, no hosted deployment
+- Testnet-only prototype: demo TUSD token, committed throwaway keys, public demo via temporary tunnel (no durable hosted backend)
   (API and Vite dev server run locally). The backend does not serve the built frontend.
 - Server-held keys for all roles; no auth, no rate limiting, open CORS; never expose publicly.
 - On-chain policy link is not set on the deployed escrow (CLI `Option<Address>` issue, D-016);

@@ -2,7 +2,7 @@
 
 **Verified delivery. Escrowed USDC. Spend guardrails. Receipts.**
 
-TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): a trustless escrow that pays a seller only when the buyer approves (or a challenge window elapses), an on-chain spend policy contract for per-transaction and daily budgets plus seller allowlists and a pause switch, and a backend receipts ledger that records every lifecycle step with its transaction hash, hashes the canonical delivery receipt, verifies the seller's ed25519 signature, indexes on-chain events, and exports RFC 4180 CSV. This repository contains a working smart-contract prototype, backend, agent CLIs and web console: the contracts are deployed and exercised on Stellar testnet, the TypeScript API drives real testnet transactions and serves receipts/CSV, and the Vite/React UI exposes Dashboard, Jobs, Job detail, Policies, Receipts and Verify. It is a testnet demo, not a finished production product — see [What is real vs roadmap](#what-is-real-vs-roadmap) and [Honest limitations](#honest-limitations).
+TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): a trustless escrow that pays a seller only when the buyer approves (or a challenge window elapses), an on-chain spend policy contract for per-transaction and daily budgets plus seller allowlists and a pause switch, and a backend receipts ledger that records every lifecycle step with its transaction hash, hashes the canonical delivery receipt, verifies the seller's ed25519 signature, indexes on-chain events, and exports RFC 4180 CSV. This repository contains a working smart-contract prototype, backend, agent CLIs and web console: the contracts are deployed and exercised on Stellar testnet, the TypeScript API drives real testnet transactions and serves receipts/CSV, and the Vite/React UI exposes Dashboard, Jobs, Job detail, Policies, Receipts and Verify. It is a testnet demo, not a finished production product — see [What is real vs roadmap](#what-is-real-vs-roadmap) and [Production readiness](#production-readiness).
 
 **Docs:** [Feature guide](docs/FEATURE-GUIDE.md) &middot; [offline guided tour](docs/tour/onboarding.html) (double-click) &middot; [judge runbook](docs/JUDGE_RUNBOOK.md) &middot; [demo video](docs/assets/trustlayer-demo.mp4) ([script](docs/DEMO_SCRIPT.md), 1:57) &middot; [architecture](docs/ARCHITECTURE.md) &middot; [QA report](docs/QA.md) &middot; [evidence](docs/EVIDENCE.md).
 
@@ -65,11 +65,12 @@ TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): 
 - `docs/EVIDENCE.md` — evidence for P3-T3 through P3-T7 (testnet lifecycle, policy, x402, agents, seed/smoke proofs).
 - `SUBMISSION.md` — hackathon submission summary and status.
 
-**Explicitly not built yet**
+**Live demo and production readiness**
 
-- No hosted deployment; run locally per [How to run](#how-to-run).
-- Escrow v0.2 `fund()` on-chain policy hook is not wired (`set_policy_contract` stored `None`); policy enforcement is a backend preflight (see limitations).
-- Final judge runbook/tag (P8-T1) and fresh-clone acceptance (P6-T2) are tracked in `QUEUE.json`; the demo video and script (P7-T1) are committed at `docs/assets/trustlayer-demo.mp4` and `docs/DEMO_SCRIPT.md` (not uploaded to an external host).
+- Public demo: https://9ionwp-ip-105-117-21-169-free.tunnelmole.net/ (temporary HTTPS tunnel to the local API + web app; returns HTTP 200). Full local run instructions are in [How to run](#how-to-run).
+- Demo video: https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4 (HTTP 200, `video/mp4`, 6,273,428 bytes, 1:57); local copy at `docs/assets/trustlayer-demo.mp4` and script at `docs/DEMO_SCRIPT.md`.
+- Escrow v0.2 `fund()` on-chain policy hook is not wired (`set_policy_contract` stored `None`); policy enforcement is a backend `check_spend` preflight with a TOCTOU window (see [Production readiness](#production-readiness)).
+- Final judge runbook/tag (P8-T1) and fresh-clone acceptance (P6-T2) are complete in `QUEUE.json`; the demo video is published at the jsDelivr URL above.
 
 ## Testnet deployments (real)
 
@@ -207,19 +208,17 @@ Real and verified now:
 
 Roadmap / not done:
 
-- P6-T2 fresh-clone verification and P8-T1 final judge verification pass / tag / runbook (see `QUEUE.json`). Local quickstart is verified in `docs/QA.md`; no hosted deployment or external video upload.
-- On-chain policy link and `record_spend` are not wired; policy enforcement remains a backend `check_spend` preflight (see limitations).
+- P6-T2 fresh-clone verification and P8-T1 final judge verification pass / tag / runbook are complete in `QUEUE.json`. Local quickstart is verified in `docs/QA.md`; the public live demo and jsDelivr video are linked above.
+- On-chain policy link and `record_spend` are not wired; policy enforcement remains a backend `check_spend` preflight with a TOCTOU window (see [Production readiness](#production-readiness)).
 
-## Honest limitations
+## Production readiness
 
-- Escrow v0.2 `fund()` policy hook is a stub: the on-chain `policy_contract` link is not set yet (the CLI tx confirmed but stored `None`; DECISIONS D-016), so on-chain policy enforcement at funding time is not active. Policy enforcement is a backend preflight that calls the real on-chain `check_spend` view before submitting `fund` (fail-closed at the API boundary, but there is a TOCTOU window between preflight and `fund`; a contract upgrade is the roadmap fix).
-- Policy mutation endpoints (`PUT /api/policies/:agent`, pause, allowlist) sign with the server-held testnet owner key and are not authenticated/admin-gated; do not expose this demo API publicly.
-- Policy mutations and fund preflight rely on the server-held owner/buyer keys in the committed testnet-only demo key file.
-- No hosted deployment; the API runs locally only.
-- UI pages call the backend with server-held demo keys; there is no wallet signing. Judge Mode is a checklist card on the Overview page (there is no separate Judge Mode route).
-- Policy mutations and the demo-pay helper are unauthenticated; do not expose the API publicly.
+- The escrow v0.2 `fund()` policy hook is not active: the on-chain `policy_contract` link is unset (DECISIONS D-016). Policy enforcement is a backend preflight that calls the real on-chain `check_spend` view before submitting `fund` (fail-closed at the API boundary, but there is a TOCTOU window between preflight and `fund`; a contract upgrade is the roadmap fix).
+- This is testnet only. TUSD is a labeled faucet demo token (7 decimals), not official USDC; committed testnet-only demo keys in `backend/config/demo-keys.testnet.json` are throwaway and must never be used with real funds.
+- Policy mutation endpoints (`PUT /api/policies/:agent`, pause, allowlist), the demo-pay helper and lifecycle signing use server-held testnet demo keys and are not authenticated/admin-gated. UI pages have no wallet signing. Do not expose this demo API as a production service.
+- Judge Mode is a checklist card on the Overview page (there is no separate Judge Mode route). x402 is a demo paywall on testnet TUSD (premium data is demo data; not a production payment gateway).
+- The public live demo runs through a temporary HTTPS tunnel to the local API + web app; a durable hosted backend and production deployment remain future work.
 - Input validation guards `POST /api/jobs` and `/resolve` error surfaces, but lifecycle routes other than `fund` rely on the contract to reject invalid state transitions (returned as `CONTRACT_REJECTED` 422).
-- x402 is a demo paywall on testnet TUSD (premium data is demo data; not a production payment gateway).
-- This is testnet only. The committed demo keys and TUSD token are throwaway and must never be used with real funds.
+- Remote CI is not independently verified; the local `npm run ci` runner passes 7/7 steps.
 
 See `docs/FEATURE-GUIDE.md` for the complete feature inventory and known gaps, `docs/QA.md` for the end-to-end QA run, `docs/EVIDENCE.md` for the testnet proofs and `SUBMISSION.md` for the submission status and judging notes.

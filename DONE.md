@@ -85,7 +85,9 @@ Subtotal: **100/100**
 
 ## Live URL / Run instructions
 
-**No hosted URL available** — run locally:
+**Public live demo:** https://9ionwp-ip-105-117-21-169-free.tunnelmole.net/ (verified HTTP 200; temporary HTTPS tunnel to the local API + web app). Demo video: https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4 (verified HTTP 200, `video/mp4`, 6,273,428 bytes). Repo: https://github.com/eleven-smg/trustlayer.
+
+Run locally:
 ```bash
 git clone https://github.com/eleven-smg/trustlayer.git
 cd trustlayer
@@ -94,43 +96,33 @@ npm run dev:api & npm run dev:web  # http://localhost:8787 / http://localhost:51
 npm run judge -- --live  # seed + smoke verification (44/44 on-chain checks)
 ```
 
-## Video path
-- Local: `demo-video.mp4` (6.27 MB, 117.18 s, 1920×1080, H.264+AAC)
-- Also: `docs/assets/trustlayer-demo.mp4`
-
 ## DoraHacks submission status
 
-**ATTEMPTED** via browse extension/API but network issues prevented completion. Steps required:
-1. Open Chrome (logged in as eleven-smg, owner id 362389)
-2. POST to `https://dorahacks.io/api/v1/hub/buidls/v2` with:
-   - `name`: "TrustLayer"
-   - `vision`: "Pay-on-proof escrow + on-chain spend firewall + signed receipts + x402 paywall"
-   - `description`: [see FULL_DEMO_DESCRIPTION below]
-   - `github_url`: "https://github.com/eleven-smg/trustlayer"
-   - `demo_url`: "https://github.com/eleven-smg/trustlayer"
-   - `demo_video_url`: "https://github.com/eleven-smg/trustlayer/raw/main/demo-video.mp4"
-3. POST to `https://dorahacks.io/api/v1/hub/hackathons/2507/publish-buidl` with `{"buidl_id": <id>, "answer": "[]", "bounty_ids": [], "track_ids": [4848]}`
-4. Verify with GET `https://dorahacks.io/api/v1/hub/buidls?owner=362389`
+**SUBMITTED AND VERIFIED (2027-01-01).** Created through the signed-in Chrome session as `eleven-smg` (owner `362389`), then published to the hackathon.
 
-## Full submission data (for API post)
+- **BUIDL id:** `57979` — https://dorahacks.io/build/57979
+- **Hackathon application id:** `63742` — hackathon `2507`, track `4848` (Default Track), accepted with status `success: true`
+- **Create call:** `POST /api/v1/hub/buidls/v2` returned HTTP 201 with the full saved record (name, 4-paragraph description, repo, demo_url, demo_video_url, links)
+- **Publish call:** `POST /api/v1/hub/hackathons/2507/publish-buidl` (`buidl_id: 57979`, `track_ids: [4848]`) returned HTTP 200 and application `63742`
+- **Stored proof:** `docs/submission/dorahacks-submission.json`
+- **Verified URLs:** live demo HTTP 200 (`text/html`), demo video HTTP 200 (`video/mp4`), repo and both Stellar Expert contract links included in BUIDL links
+- **Moderation note:** the saved BUIDL detail (`GET /api/v1/hub/buidls/57979`) has `review_status: 0` and the public build page displays "This Build is not publicly visible yet" while DoraHacks moderation is pending; the hackathon publish API returned `success: true` with application `63742` on track `4848`.
 
-```json
-{
-  "name": "TrustLayer",
-  "vision": "Pay-on-proof escrow + on-chain spend firewall + signed receipts + x402 paywall for AI-agent commerce on Stellar Soroban",
-  "description": "TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): a trustless escrow that pays a seller only when the buyer approves (or a challenge window elapses), an on-chain spend policy contract for per-transaction and daily budgets plus seller allowlists and a pause switch, and a backend receipts ledger that records every lifecycle step with its transaction hash, hashes the canonical delivery receipt, verifies the seller ed25519 signature, indexes on-chain events, and exports RFC 4180 CSV.",
-  "github_url": "https://github.com/eleven-smg/trustlayer",
-  "demo_url": "https://github.com/eleven-smg/trustlayer",
-  "demo_video_url": "https://github.com/eleven-smg/trustlayer/raw/main/demo-video.mp4",
-  "links": ["https://github.com/eleven-smg/trustlayer"],
-  "team_description": "TrustLayer v1.0 - 24/24 tasks complete, 95/100 score"
-}
-```
+## Submission fields
 
-## Honest limitations
-- **No hosted backend** — API is local-only; run with `npm run dev:api`
-- **No hosted live URL** — use local runbook: `npm install`, `npm run dev:api`, `npm run dev:web`
-- **Backend policy link not wired** — escrow `fund()` hook has `set_policy_contract` stored as `None`; policy enforcement is backend `check_spend` preflight
-- **Testnet only** — TUSD faucet token, not real USDC
-- **Held test keys** — demo keypairs in `backend/config/demo-keys.testnet.json`
-- **Remote CI not independently verified** — trusted local CI PASS (7/7 steps)
+- `name`: `TrustLayer`
+- `vision`: `Pay-on-proof escrow + on-chain spend firewall + signed receipts + x402 paywall for AI-agent commerce on Stellar Soroban`
+- `github_url`: `https://github.com/eleven-smg/trustlayer`
+- `demo_url`: `https://9ionwp-ip-105-117-21-169-free.tunnelmole.net/`
+- `demo_video_url`: `https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4`
+- `links`: repo, live demo, video, escrow contract explorer, policy contract explorer
+- `description`: 4 substantive paragraphs covering what TrustLayer is, what it addresses, how it works with on-chain proof and current test numbers (46 Rust, 115 backend, 4 agents, frontend build), and production readiness; full text stored in `docs/submission/dorahacks-submission.json`
+
+## Production readiness
+
+- **Testnet only:** TUSD is a labeled faucet demo token (7 decimals), not official USDC. Committed testnet-only demo keys in `backend/config/demo-keys.testnet.json` are throwaway and must never be used with real funds.
+- **No wallet/admin auth:** policy mutation endpoints, the demo-pay helper and lifecycle signing use server-held testnet demo keys. Do not expose the demo API as a production service.
+- **Backend policy preflight with TOCTOU:** the escrow `fund()` on-chain policy hook has `set_policy_contract` stored as `None`; policy enforcement is a backend `check_spend` preflight before `fund`, leaving a race window between preflight and transaction submission.
+- **Temporary public demo hosting:** the live URL is a temporary HTTPS tunnel to the local API + web app; a durable hosted backend remains future work. Local run instructions are above.
+- **Demo-only x402 and Judge checklist:** x402 is a testnet TUSD paywall with demo data, and Judge Mode is an Overview checklist card rather than a separate route.
+- **CI scope:** local `npm run ci` passes 7/7 steps; remote GitHub Actions execution is not independently verified.

@@ -239,7 +239,7 @@ Post-fix verification:
 
 No other defects were found in `scripts/seed.ts`, `scripts/smoke-e2e.ts`, the x402 routes, receipts/CSV, verifier, or indexer during this run. The earlier one-off smoke failure (`Account not found`) and indexer `fetch failed` messages were traced to the inherited proxy environment (section 1), not to source code.
 
-## 11. Known limitations / notes
+## 11. Production readiness / notes
 
 - The committed demo keys and TUSD token are testnet-only throwaway credentials; all transactions above are real Stellar testnet transactions with no real funds.
 - `scripts/smoke-e2e.ts` performs independent on-chain verification using the local `deployments/testnet.json` and `backend/config/demo-keys.testnet.json`; it assumes the backend at `API_BASE` is running against the same deployment.

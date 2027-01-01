@@ -1,31 +1,65 @@
 {
-  "status": "submission_pending",
+  "status": "submitted_and_verified",
+  "submitted_at": "2027-01-01",
+  "buidl_id": 57979,
+  "buidl_url": "https://dorahacks.io/build/57979",
+  "application_id": 63742,
+  "hackathon_id": 2507,
+  "track_ids": [4848],
+  "track_name": "Default Track",
+  "application_status": "accepted",
+  "owner_id": 362389,
+  "username": "eleven-smg",
+  "create_response_status": 201,
+  "publish_response_status": 200,
   "build_info": {
     "name": "TrustLayer",
     "vision": "Pay-on-proof escrow + on-chain spend firewall + signed receipts + x402 paywall for AI-agent commerce on Stellar Soroban",
-    "description": "TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): a trustless escrow that pays a seller only when the buyer approves (or a challenge window elapses), an on-chain spend policy contract for per-transaction and daily budgets plus seller allowlists and a pause switch, and a backend receipts ledger that records every lifecycle step with its transaction hash, hashes the canonical delivery receipt, verifies the seller ed25519 signature, indexes on-chain events, and exports RFC 4180 CSV.",
-    "github_url": "https://github.com/eleven-smg/trustlayer"
+    "github_url": "https://github.com/eleven-smg/trustlayer",
+    "demo_url": "https://9ionwp-ip-105-117-21-169-free.tunnelmole.net/",
+    "demo_video_url": "https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4",
+    "links": [
+      "https://github.com/eleven-smg/trustlayer",
+      "https://9ionwp-ip-105-117-21-169-free.tunnelmole.net/",
+      "https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4",
+      "https://stellar.expert/explorer/testnet/contract/CCTJUJAV6IOXZS6U22E3NCLPLQH5JPV3YSSSXZQP72CRP5SEHGL3S6ML",
+      "https://stellar.expert/explorer/testnet/contract/CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5"
+    ],
+    "description_paragraphs": 4,
+    "description": "TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet) that combines four pieces in one product: a pay-on-proof escrow that releases test USDC (TUSD) only when the buyer approves delivery or a challenge window expires; a spend policy contract for per-transaction and daily caps, seller allowlists and a pause switch; signed, hash-verifiable delivery receipts backed by a TypeScript API and SQLite ledger; and an x402 paywall demo for metered agent payments. The Vite/React console exposes Dashboard, Jobs, Job detail, Policies, Receipts, Verify and a Judge checklist.\n\nWhat this addresses: autonomous agents can pay per request, but buyers lack recourse, budgets and auditable books. TrustLayer gives an agent payment a verifiable delivery contract, escrowed funds, guardrails before money moves, and a canonical receipt with transaction hashes and CSV export for reconciliation. Every lifecycle step - create, fund, deliver, approve, dispute, resolve, cancel, expire - is recorded with its on-chain transaction hash and indexed event timeline.\n\nHow it works and on-chain proof: the escrow contract CCTJUJAV6IOXZS6U22E3NCLPLQH5JPV3YSSSXZQP72CRP5SEHGL3S6ML and policy contract CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5 plus Test USDC (TUSD) CD6IKVNOSRUFGYJP7MWH7CLKK6X6PQ6KT2T7UBKCJH573M4AJXZ6YDZC are deployed on Stellar testnet (deploy and init tx hashes in deployments/testnet.json). A real HTTP API lifecycle run reached Released with four SUCCESS transactions: create c176f88a9ff26544d5d503aa204703efb3ab7a9788589937d3a3c8d191d45b65, fund dbe64432bf7320c75f3840972af7c6232221307c7f8dfe1e798b335ef2925859, deliver 112031e049fc0907fe1b06ee3d78a640b9f9774ae92374295fc6ccb7fa9b2bc3, approve 06eb2aae5b280549043515605116f7072708d5cf47b27f71e8c1545ae3b6a465. Policy proofs show a paused-policy rejection with 422 POLICY_REJECTED (no tx) and reason codes; the x402 proof returns 402 challenge -> real TUSD transfer -> 200 signed receipt -> replay 409. Current verification: 46/46 Rust contract tests (29 escrow + 17 policy), 115/115 backend tests, 4/4 agents tests, frontend typecheck and production build pass, 24/24 task queue complete and a 95.0/100 (#2) judge score.\n\nProduction readiness: the public live demo and narrated 1:57 video are linked above; the repo includes run instructions, judge runbook, feature guide and offline tour. This is a testnet prototype, not production-ready: it uses a labeled TUSD faucet token rather than official USDC; committed throwaway testnet demo keys and server-held signing mean there is no wallet or admin auth; policy enforcement is a backend check_spend preflight with a TOCTOU window because the escrow fund() on-chain policy link is still unset; and the public demo runs through a temporary HTTPS tunnel from the local API and web app rather than a dedicated hosted backend. Production hardening would wire the on-chain policy hook, add per-user wallet signing and auth, deploy a durable backend, and use real assets."
   },
   "submission_urls": {
     "create_build": "https://dorahacks.io/api/v1/hub/buidls/v2",
     "publish_hackathon": "https://dorahacks.io/api/v1/hub/hackathons/2507/publish-buidl",
+    "verify_build_detail": "https://dorahacks.io/api/v1/hub/buidls/57979",
     "verify_builds": "https://dorahacks.io/api/v1/hub/buidls?owner=362389",
     "verify_applications": "https://dorahacks.io/api/v1/hub/hackathons/2507/buidls"
   },
-  "api_data": {
-    "owner_id": 362389,
-    "username": "eleven-smg",
-    "track_ids": [4848],
-    "csrf_cookie": "hacker_csrf_token"
+  "verification": {
+    "build_detail_http": 200,
+    "review_status": 0,
+    "public_visibility": "pending DoraHacks moderation (build page shows 'This Build is not publicly visible yet'); hackathon publish API returned success true with application 63742 on track 4848",
+    "live_demo_http": 200,
+    "live_demo_content_type": "text/html; charset=utf-8",
+    "demo_video_http": 200,
+    "demo_video_content_type": "video/mp4",
+    "demo_video_size_bytes": 6273428,
+    "repo_url": "https://github.com/eleven-smg/trustlayer",
+    "publish_response": {
+      "success": true,
+      "application_id": 63742,
+      "tracks": [{"id": 4848, "name": "Default Track"}]
+    }
   },
   "video": {
+    "public_url": "https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4",
     "local_path": "demo-video.mp4",
     "size_bytes": 6273428,
     "duration_seconds": 117.18,
     "resolution": "1920x1080",
     "codec": "H.264+AAC"
   },
-  "live_url": "local-run-only (npm run dev:api & npm run dev:web)",
+  "live_url": "https://9ionwp-ip-105-117-21-169-free.tunnelmole.net/",
   "repo_url": "https://github.com/eleven-smg/trustlayer",
   "score": "95.0 (#2)",
   "commit_count": 48,

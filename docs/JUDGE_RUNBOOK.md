@@ -6,9 +6,9 @@ the recorded output is at the end of this file.
 
 **What is real:** Rust/Soroban escrow + policy contracts deployed on Stellar testnet, a
 TypeScript backend driving real testnet transactions, a Vite/React UI, agent CLIs, an x402
-paywall, and receipts/CSV/verifier. **What is not:** no hosted deployment, no wallet signing
+paywall, and receipts/CSV/verifier. **What is not:** durable hosted backend, no wallet signing
 (the server holds demo testnet keys), and on-chain policy enforcement at `fund()` is not wired
-(backend preflight only). See `README.md` limitations and `docs/FEATURE-GUIDE.md`.
+(backend preflight only). See `README.md` Production readiness and `docs/FEATURE-GUIDE.md`.
 
 **Time:** automated checks take about 12 minutes on first run (Rust compile included); the
 live seeded demo takes about 2 minutes (60 s challenge window). Offline review takes 2 minutes.
