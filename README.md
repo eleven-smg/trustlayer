@@ -67,7 +67,7 @@ TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): 
 
 **Live demo and production readiness**
 
-- Public demo: https://ylqov6-ip-105-117-21-169-free.tunnelmole.net/ (temporary HTTPS tunnel to the local API + web app; returns HTTP 200). Full local run instructions are in [How to run](#how-to-run).
+- Public demo: https://hn73ln-ip-105-117-21-169-free.tunnelmole.net/ (temporary HTTPS tunnel to the local API + web app; returns HTTP 200). Full local run instructions are in [How to run](#how-to-run).
 - Demo video: https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4 (HTTP 200, `video/mp4`, 6,273,428 bytes, 1:57); local copy at `docs/assets/trustlayer-demo.mp4` and script at `docs/DEMO_SCRIPT.md`.
 - Escrow v0.2 `fund()` on-chain policy hook is not wired (`set_policy_contract` stored `None`); policy enforcement is a backend `check_spend` preflight with a TOCTOU window (see [Production readiness](#production-readiness)).
 - Final judge runbook/tag (P8-T1) and fresh-clone acceptance (P6-T2) are complete in `QUEUE.json`; the demo video is published at the jsDelivr URL above.

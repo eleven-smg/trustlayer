@@ -13,7 +13,7 @@
 | Public repo + README | ✅ public repo | https://github.com/eleven-smg/trustlayer · `README.md` |
 | Testnet deployment (contract IDs) | ✅ real v0.2 deploys + smoke | `deployments/testnet.json`, table below |
 | Deploy tx hashes | ✅ recorded | table below + `STATE.json` |
-| Run instructions / live link | ✅ public live demo + local runbook | Live: https://ylqov6-ip-105-117-21-169-free.tunnelmole.net/ (HTTP 200, temporary HTTPS tunnel to local API + web app). [judge runbook](docs/JUDGE_RUNBOOK.md) (`npm install`, `npm run judge`, `npm run ci`, `npm run dev:api`, `npm run dev:web`, `npm run seed`, `npm run smoke`); feature guide `docs/FEATURE-GUIDE.md`; guided tour `docs/tour/onboarding.html` |
+| Run instructions / live link | ✅ public live demo + local runbook | Live: https://hn73ln-ip-105-117-21-169-free.tunnelmole.net/ (HTTP 200, temporary HTTPS tunnel to local API + web app). [judge runbook](docs/JUDGE_RUNBOOK.md) (`npm install`, `npm run judge`, `npm run ci`, `npm run dev:api`, `npm run dev:web`, `npm run seed`, `npm run smoke`); feature guide `docs/FEATURE-GUIDE.md`; guided tour `docs/tour/onboarding.html` |
 | Demo video | ✅ public HTTPS video | https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4 (HTTP 200, `video/mp4`, 6,273,428 bytes); local `docs/assets/trustlayer-demo.mp4` (1:57 narrated, 1920×1080) + script `docs/DEMO_SCRIPT.md` + title card `docs/assets/title-card.png` |
 | DoraHacks BUIDL | ✅ submitted + published to hackathon 2507 track 4848 | BUIDL https://dorahacks.io/build/57979 (id `57979`), application id `63742` |
 | Work done Dec 14–29 | ✅ | git history from 2026-12-20 |
@@ -71,7 +71,7 @@ is deployed and used by the smoke above.
 
 - **DoraHacks BUIDL:** id `57979` — https://dorahacks.io/build/57979 (owner `362389` / `eleven-smg`)
 - **Hackathon application:** id `63742`, hackathon `2507`, track `4848` (Default Track), status accepted
-- **Public live demo:** https://ylqov6-ip-105-117-21-169-free.tunnelmole.net/ (HTTP 200, temporary HTTPS tunnel to the local API + web app)
+- **Public live demo:** https://hn73ln-ip-105-117-21-169-free.tunnelmole.net/ (HTTP 200, temporary HTTPS tunnel to the local API + web app)
 - **Public demo video:** https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4 (HTTP 200, `video/mp4`, 6,273,428 bytes)
 - **Repository:** https://github.com/eleven-smg/trustlayer
 - **Proof file:** `docs/submission/dorahacks-submission.json`
@@ -79,7 +79,7 @@ is deployed and used by the smoke above.
 
 ## Live URL
 
-Public demo: https://ylqov6-ip-105-117-21-169-free.tunnelmole.net/ (temporary HTTPS tunnel; if it is offline, run locally). Judge can also verify from a fresh clone:
+Public demo: https://hn73ln-ip-105-117-21-169-free.tunnelmole.net/ (temporary HTTPS tunnel; if it is offline, run locally). Judge can also verify from a fresh clone:
 ```bash
 git clone https://github.com/eleven-smg/trustlayer
 cd trustlayer

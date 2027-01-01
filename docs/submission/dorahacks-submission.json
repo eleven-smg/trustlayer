@@ -16,11 +16,11 @@
     "name": "TrustLayer",
     "vision": "Pay-on-proof escrow + on-chain spend firewall + signed receipts + x402 paywall for AI-agent commerce on Stellar Soroban",
     "github_url": "https://github.com/eleven-smg/trustlayer",
-    "demo_url": "https://ylqov6-ip-105-117-21-169-free.tunnelmole.net/",
+    "demo_url": "https://hn73ln-ip-105-117-21-169-free.tunnelmole.net/",
     "demo_video_url": "https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4",
     "links": [
       "https://github.com/eleven-smg/trustlayer",
-      "https://ylqov6-ip-105-117-21-169-free.tunnelmole.net/",
+      "https://hn73ln-ip-105-117-21-169-free.tunnelmole.net/",
       "https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4",
       "https://stellar.expert/explorer/testnet/contract/CCTJUJAV6IOXZS6U22E3NCLPLQH5JPV3YSSSXZQP72CRP5SEHGL3S6ML",
       "https://stellar.expert/explorer/testnet/contract/CBRB35HEHSHTCDA7H2KGRJ7CAZBSU7Z4FPX2ILWC5B3JXCQ5CSCHLCX5"
@@ -59,7 +59,7 @@
     "resolution": "1920x1080",
     "codec": "H.264+AAC"
   },
-  "live_url": "https://ylqov6-ip-105-117-21-169-free.tunnelmole.net/",
+  "live_url": "https://hn73ln-ip-105-117-21-169-free.tunnelmole.net/",
   "repo_url": "https://github.com/eleven-smg/trustlayer",
   "score": "95.0 (#2)",
   "commit_count": 48,
