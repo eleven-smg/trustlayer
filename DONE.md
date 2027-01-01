@@ -85,7 +85,7 @@ Subtotal: **100/100**
 
 ## Live URL / Run instructions
 
-**Public live demo:** https://9ionwp-ip-105-117-21-169-free.tunnelmole.net/ (verified HTTP 200; temporary HTTPS tunnel to the local API + web app). Demo video: https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4 (verified HTTP 200, `video/mp4`, 6,273,428 bytes). Repo: https://github.com/eleven-smg/trustlayer.
+**Public live demo:** https://ylqov6-ip-105-117-21-169-free.tunnelmole.net/ (verified HTTP 200; temporary HTTPS tunnel to the local API + web app). Demo video: https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4 (verified HTTP 200, `video/mp4`, 6,273,428 bytes). Repo: https://github.com/eleven-smg/trustlayer.
 
 Run locally:
 ```bash
@@ -113,7 +113,7 @@ npm run judge -- --live  # seed + smoke verification (44/44 on-chain checks)
 - `name`: `TrustLayer`
 - `vision`: `Pay-on-proof escrow + on-chain spend firewall + signed receipts + x402 paywall for AI-agent commerce on Stellar Soroban`
 - `github_url`: `https://github.com/eleven-smg/trustlayer`
-- `demo_url`: `https://9ionwp-ip-105-117-21-169-free.tunnelmole.net/`
+- `demo_url`: `https://ylqov6-ip-105-117-21-169-free.tunnelmole.net/`
 - `demo_video_url`: `https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4`
 - `links`: repo, live demo, video, escrow contract explorer, policy contract explorer
 - `description`: 4 substantive paragraphs covering what TrustLayer is, what it addresses, how it works with on-chain proof and current test numbers (46 Rust, 115 backend, 4 agents, frontend build), and production readiness; full text stored in `docs/submission/dorahacks-submission.json`
