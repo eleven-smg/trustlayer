@@ -7,7 +7,7 @@
   "hackathon_id": 2507,
   "track_ids": [4848],
   "track_name": "Default Track",
-  "application_status": "accepted",
+  "application_status": "published (publish API success: true; application status 0, pending moderation review_status 0)",
   "owner_id": 362389,
   "username": "eleven-smg",
   "create_response_status": 201,
@@ -49,6 +49,15 @@
       "success": true,
       "application_id": 63742,
       "tracks": [{"id": 4848, "name": "Default Track"}]
+    },
+    "hackathon_me_check": {
+      "endpoint": "https://dorahacks.io/api/v1/hub/hackathons/2507/buidls/me",
+      "http": 200,
+      "application_id": 63742,
+      "buidl_id": 57979,
+      "status": 0,
+      "tracks": [{"id": 4848, "name": "Default Track"}],
+      "submit_time": 1798821746
     }
   },
   "video": {

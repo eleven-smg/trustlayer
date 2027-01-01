@@ -70,7 +70,7 @@ is deployed and used by the smoke above.
 ## Submission record (2027-01-01)
 
 - **DoraHacks BUIDL:** id `57979` — https://dorahacks.io/build/57979 (owner `362389` / `eleven-smg`)
-- **Hackathon application:** id `63742`, hackathon `2507`, track `4848` (Default Track), status accepted
+- **Hackathon application:** id `63742`, hackathon `2507`, track `4848` (Default Track); publish API returned `success: true`; `/hackathons/2507/buidls/me` returns it (application status `0`, pending moderation)
 - **Public live demo:** https://hn73ln-ip-105-117-21-169-free.tunnelmole.net/ (HTTP 200, temporary HTTPS tunnel to the local API + web app)
 - **Public demo video:** https://cdn.jsdelivr.net/gh/eleven-smg/trustlayer@main/demo-video.mp4 (HTTP 200, `video/mp4`, 6,273,428 bytes)
 - **Repository:** https://github.com/eleven-smg/trustlayer
