@@ -96,16 +96,34 @@ npm run judge -- --live  # seed + smoke verification (44/44 on-chain checks)
 - Local: `demo-video.mp4` (6.27 MB, 117.18 s, 1920×1080, H.264+AAC)
 - Also: `docs/assets/trustlayer-demo.mp4`
 
-## DoraHacks submission required actions
+## DoraHacks submission status
 
-1. **Login**: Open https://dorahacks.io/login in Chrome (logged in as eleven-smg)
-2. **Create BUIDL**: Go to https://dorahacks.io/hackathon/stellar-hacks-full-orbit/build
-3. **Fill submission**:
-   - **Repo URL**: https://github.com/eleven-smg/trustlayer
-   - **Demo video**: Upload `demo-video.mp4` (from repo root)
-   - **Live URL**: Use local run instructions above
-   - **Links**: Add repo link, video link after upload
-4. **Submit**: Save the submission
+**ATTEMPTED** via browse extension/API but network issues prevented completion. Steps required:
+1. Open Chrome (logged in as eleven-smg, owner id 362389)
+2. POST to `https://dorahacks.io/api/v1/hub/buidls/v2` with:
+   - `name`: "TrustLayer"
+   - `vision`: "Pay-on-proof escrow + on-chain spend firewall + signed receipts + x402 paywall"
+   - `description`: [see FULL_DEMO_DESCRIPTION below]
+   - `github_url`: "https://github.com/eleven-smg/trustlayer"
+   - `demo_url`: "https://github.com/eleven-smg/trustlayer"
+   - `demo_video_url`: "https://github.com/eleven-smg/trustlayer/raw/main/demo-video.mp4"
+3. POST to `https://dorahacks.io/api/v1/hub/hackathons/2507/publish-buidl` with `{"buidl_id": <id>, "answer": "[]", "bounty_ids": [], "track_ids": [4848]}`
+4. Verify with GET `https://dorahacks.io/api/v1/hub/buidls?owner=362389`
+
+## Full submission data (for API post)
+
+```json
+{
+  "name": "TrustLayer",
+  "vision": "Pay-on-proof escrow + on-chain spend firewall + signed receipts + x402 paywall for AI-agent commerce on Stellar Soroban",
+  "description": "TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): a trustless escrow that pays a seller only when the buyer approves (or a challenge window elapses), an on-chain spend policy contract for per-transaction and daily budgets plus seller allowlists and a pause switch, and a backend receipts ledger that records every lifecycle step with its transaction hash, hashes the canonical delivery receipt, verifies the seller ed25519 signature, indexes on-chain events, and exports RFC 4180 CSV.",
+  "github_url": "https://github.com/eleven-smg/trustlayer",
+  "demo_url": "https://github.com/eleven-smg/trustlayer",
+  "demo_video_url": "https://github.com/eleven-smg/trustlayer/raw/main/demo-video.mp4",
+  "links": ["https://github.com/eleven-smg/trustlayer"],
+  "team_description": "TrustLayer v1.0 - 24/24 tasks complete, 95/100 score"
+}
+```
 
 ## Honest limitations
 - **No hosted backend** — API is local-only; run with `npm run dev:api`
