@@ -1,10 +1,33 @@
 {
-  "name": "TrustLayer",
-  "vision": "Pay-on-proof escrow + on-chain spend firewall + signed receipts + x402 paywall for AI-agent commerce on Stellar Soroban",
-  "description": "TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): a trustless escrow that pays a seller only when the buyer approves (or a challenge window elapses), an on-chain spend policy contract for per-transaction and daily budgets plus seller allowlists and a pause switch, and a backend receipts ledger that records every lifecycle step with its transaction hash, hashes the canonical delivery receipt, verifies the seller ed25519 signature, indexes on-chain events, and exports RFC 4180 CSV.",
-  "github_url": "https://github.com/eleven-smg/trustlayer",
-  "demo_url": "https://github.com/eleven-smg/trustlayer",
-  "demo_video_url": "https://github.com/eleven-smg/trustlayer/raw/main/demo-video.mp4",
-  "links": ["https://github.com/eleven-smg/trustlayer", "Local-run-only", "demo-video.mp4"],
-  "team_description": "TrustLayer v1.0 - 24/24 tasks complete, 95/100 score"
+  "status": "submission_pending",
+  "build_info": {
+    "name": "TrustLayer",
+    "vision": "Pay-on-proof escrow + on-chain spend firewall + signed receipts + x402 paywall for AI-agent commerce on Stellar Soroban",
+    "description": "TrustLayer is a trust layer for AI-agent commerce on Stellar Soroban (testnet): a trustless escrow that pays a seller only when the buyer approves (or a challenge window elapses), an on-chain spend policy contract for per-transaction and daily budgets plus seller allowlists and a pause switch, and a backend receipts ledger that records every lifecycle step with its transaction hash, hashes the canonical delivery receipt, verifies the seller ed25519 signature, indexes on-chain events, and exports RFC 4180 CSV.",
+    "github_url": "https://github.com/eleven-smg/trustlayer"
+  },
+  "submission_urls": {
+    "create_build": "https://dorahacks.io/api/v1/hub/buidls/v2",
+    "publish_hackathon": "https://dorahacks.io/api/v1/hub/hackathons/2507/publish-buidl",
+    "verify_builds": "https://dorahacks.io/api/v1/hub/buidls?owner=362389",
+    "verify_applications": "https://dorahacks.io/api/v1/hub/hackathons/2507/buidls"
+  },
+  "api_data": {
+    "owner_id": 362389,
+    "username": "eleven-smg",
+    "track_ids": [4848],
+    "csrf_cookie": "hacker_csrf_token"
+  },
+  "video": {
+    "local_path": "demo-video.mp4",
+    "size_bytes": 6273428,
+    "duration_seconds": 117.18,
+    "resolution": "1920x1080",
+    "codec": "H.264+AAC"
+  },
+  "live_url": "local-run-only (npm run dev:api & npm run dev:web)",
+  "repo_url": "https://github.com/eleven-smg/trustlayer",
+  "score": "95.0 (#2)",
+  "commit_count": 48,
+  "tasks_done": "24/24"
 }
